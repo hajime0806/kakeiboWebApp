@@ -46,6 +46,7 @@ header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .fcCard{background:linear-gradient(135deg,#2f4bd0,#4a68e0);color:#fff;border-radius:12px;margin:10px;padding:14px}
 .fcCard .fcT{font-size:13px;opacity:.9}
 .fcCard .fcMain{font-size:27px;font-weight:800;margin:3px 0}
+.fcCard.mf{background:linear-gradient(135deg,#20706a,#2f9e8f)}
 .fcCard .fcRow{display:flex;justify-content:space-between;font-size:13px;margin-top:5px;opacity:.95}
 .mNav{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 8px}
 .mNav button{border:0;background:transparent;font-size:22px;color:var(--blue);padding:4px 12px}
@@ -132,6 +133,13 @@ nav.tabs svg{width:21px;height:21px}
     <div class="fcRow"><span id="fcNow">現在残高 ―</span><span id="fcMin">最低残高 ―</span></div>
     <div class="fcRow"><span id="fcFixed">固定費予定 ―</span><span id="fcFood">食費見込み ―</span></div>
   </div>
+  <div class="fcCard mf" id="mfCard" style="display:none">
+    <div class="fcT" id="mfTitle">月の予測</div>
+    <div class="fcMain" id="mfMain">―</div>
+    <div class="fcRow"><span id="mfCarry">月初の繰越 ―</span><span id="mfMin">最低残高 ―</span></div>
+    <div class="fcRow"><span id="mfFixed">固定の収支 ―</span><span id="mfFood">食費見込み ―</span></div>
+    <div class="fcRow"><span id="mfPerDay">使える目安 ―</span></div>
+  </div>
   <div class="card" style="padding:10px">
     <div class="mNav">
       <button id="mPrev" type="button">‹</button>
@@ -186,13 +194,14 @@ nav.tabs svg{width:21px;height:21px}
     <div class="fRow"><label>金額</label><input type="number" id="fxAmt" inputmode="numeric" placeholder="円"></div>
     <div class="fRow"><label>メモ</label><input type="text" id="fxMemo" placeholder="任意"></div>
     <div class="fRow"><label>繰り返し</label><select id="fxKind">
-      <option value="monthly">毎月○日</option><option value="weekly">毎週○曜日</option><option value="everyN">○週ごと○曜日</option>
+      <option value="monthly">毎月○日</option><option value="weekly">毎週○曜日</option><option value="everyN">○週ごと○曜日</option><option value="months">○ヶ月ごと○日</option>
     </select></div>
     <div class="fRow" id="fxRowDay"><label>日</label><input type="number" id="fxDay" min="1" max="31" placeholder="1〜31"></div>
     <div class="fRow" id="fxRowDow" style="display:none"><label>曜日</label><select id="fxDow">
       <option value="0">日曜日</option><option value="1">月曜日</option><option value="2">火曜日</option><option value="3">水曜日</option><option value="4">木曜日</option><option value="5">金曜日</option><option value="6">土曜日</option>
     </select></div>
     <div class="fRow" id="fxRowN" style="display:none"><label>週の間隔</label><input type="number" id="fxN" min="2" max="6" value="3"></div>
+    <div class="fRow" id="fxRowMonthsN" style="display:none"><label>月の間隔</label><input type="number" id="fxMonthsN" min="2" max="12" value="2"></div>
     <div class="fRow" id="fxRowAnchor" style="display:none"><label>基準日</label><input type="date" id="fxAnchor"></div>
     <div class="fRow"><label>開始日</label><input type="date" id="fxStart"></div>
     <button class="saveBtn" id="btnAddFixed" type="button">固定費を追加</button>
@@ -294,6 +303,21 @@ function fixedDatesIn(fx,fromStr,toStr){
      if(s2>=from)out.push(s2);
      if(k>300)break;
    }
+ }else if(fx.kind==="months"){
+   var nn=fx.n||2;var dd0=fx.day||1;
+   var aD=parseD(fx.anchor||fx.start||fromStr);
+   var baseI=aD.getFullYear()*12+aD.getMonth();
+   var fD=parseD(from),tD=parseD(toStr);
+   var idx=fD.getFullYear()*12+fD.getMonth();
+   var endI=tD.getFullYear()*12+tD.getMonth();
+   while(idx<=endI){
+     if(idx>=baseI&&(idx-baseI)%nn===0){
+       var yy2=Math.floor(idx/12),mm2=idx%12;
+       var s3=yy2+"-"+pad2(mm2+1)+"-"+pad2(Math.min(dd0,daysInMonth(yy2,mm2)));
+       if(s3>=from&&s3<=toStr)out.push(s3);
+     }
+     idx++;if(out.length>400)break;
+   }
  }
  return out;
 }
@@ -350,6 +374,70 @@ function forecast(){
    cur=addDays(cur,1);
  }
  return {payday:payday,now:bal,final:bal+fixedNet-foodTotal,min:minBal,minDate:minDate,fixedNet:fixedNet,foodTotal:foodTotal,foodDays:foodDays};
+}
+/* ===== 表示中の月の予測 ===== */
+function projectedBalanceTo(dateStr){
+ var today=todayStr();
+ if(dateStr<=today)return balanceUpTo(dateStr);
+ var bal=balanceUpTo(today);
+ var genMap={};
+ S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=true;});
+ var cur=addDays(today,1);
+ while(cur<=dateStr){
+   S.entries.forEach(function(e){if(e.date===cur)bal+=(e.type==="in"?e.amount:-e.amount);});
+   for(var i=0;i<S.fixed.length;i++){
+     var fx=S.fixed[i];
+     if(genMap[fx.id+"|"+cur])continue;
+     if(fixedDatesIn(fx,cur,cur).length)bal+=(fx.type==="in"?fx.amount:-fx.amount);
+   }
+   bal-=(S.settings.foodPerDay||0);
+   cur=addDays(cur,1);
+ }
+ return bal;
+}
+function monthForecast(y,m){
+ var dim=daysInMonth(y,m);
+ var today=todayStr();
+ var bal=projectedBalanceTo(addDays(y+"-"+pad2(m+1)+"-01",-1));
+ var startBal=bal,minBal=null,minDate=y+"-"+pad2(m+1)+"-01";
+ var fixedAll=0,foodTotal=0,foodDays=0;
+ var genMap={};
+ S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=true;});
+ for(var d=1;d<=dim;d++){
+   var ds=y+"-"+pad2(m+1)+"-"+pad2(d);
+   var net=0;
+   S.entries.forEach(function(e){if(e.date===ds)net+=(e.type==="in"?e.amount:-e.amount);});
+   for(var i=0;i<S.fixed.length;i++){
+     var fx=S.fixed[i];
+     if(fixedDatesIn(fx,ds,ds).length){
+       var sgn=(fx.type==="in"?fx.amount:-fx.amount);
+       fixedAll+=sgn;
+       if(!genMap[fx.id+"|"+ds])net+=sgn;
+     }
+   }
+   if(ds>today){net-=(S.settings.foodPerDay||0);foodTotal+=(S.settings.foodPerDay||0);foodDays++;}
+   bal+=net;
+   if(ds>=today&&(minBal===null||bal<minBal)){minBal=bal;minDate=ds;}
+ }
+ if(minBal===null){minBal=bal;}
+ return {start:startBal,end:bal,fixed:fixedAll,foodTotal:foodTotal,foodDays:foodDays,
+   perDay:foodDays>0?Math.floor(bal/foodDays):0,min:minBal,minDate:minDate};
+}
+function renderMonthForecast(){
+ var card=$("mfCard");
+ var mEnd=calY+"-"+pad2(calM+1)+"-"+pad2(daysInMonth(calY,calM));
+ if(mEnd<todayStr()){card.style.display="none";return;}
+ card.style.display="block";
+ var r=monthForecast(calY,calM);
+ var isCur=(mEnd>=todayStr()&&todayStr()>=(calY+"-"+pad2(calM+1)+"-01"));
+ $("mfTitle").textContent=(calM+1)+"月の予測（月末時点）";
+ $("mfMain").textContent=fmt(r.end)+" 円";
+ $("mfCarry").textContent="月初の繰越 "+fmt(r.start)+" 円";
+ var md=parseD(r.minDate);
+ $("mfMin").textContent="最低残高 "+fmt(r.min)+" 円（"+(md.getMonth()+1)+"/"+md.getDate()+"）";
+ $("mfFixed").textContent="固定の収支 "+(r.fixed>=0?"+":"")+fmt(r.fixed)+" 円";
+ $("mfFood").textContent="食費見込み -"+fmt(r.foodTotal)+" 円（"+r.foodDays+"日分）";
+ $("mfPerDay").textContent=r.foodDays>0?("あと使える目安 1日あたり "+fmt(r.perDay)+" 円（食費見込みを引いた後）"):"";
 }
 /* ===== UI共通 ===== */
 function $(id){return document.getElementById(id);}
@@ -497,6 +585,7 @@ function renderForecast(){
 }
 function renderCal(){
  renderForecast();
+ renderMonthForecast();
  var y=calY,m=calM;
  $("mTitle").textContent=y+"年"+(m+1)+"月";
  var first=new Date(y,m,1);var startDow=first.getDay();
@@ -574,6 +663,7 @@ function renderGraph(){
 var editingFixedId=null;
 function patternText(fx){
  if(fx.kind==="monthly")return "毎月"+fx.day+"日";
+ if(fx.kind==="months")return (fx.n||2)+"ヶ月ごと"+fx.day+"日";
  if(fx.kind==="weekly")return "毎週"+"日月火水木金土"[fx.dow]+"曜日";
  return fx.n+"週ごと"+"日月火水木金土"[fx.dow]+"曜日";
 }
@@ -584,10 +674,11 @@ function fillFxCats(){
 }
 function fxKindRows(){
  var k=$("fxKind").value;
- $("fxRowDay").style.display=k==="monthly"?"flex":"none";
- $("fxRowDow").style.display=k==="monthly"?"none":"flex";
+ $("fxRowDay").style.display=(k==="monthly"||k==="months")?"flex":"none";
+ $("fxRowDow").style.display=(k==="weekly"||k==="everyN")?"flex":"none";
  $("fxRowN").style.display=k==="everyN"?"flex":"none";
- $("fxRowAnchor").style.display=k==="everyN"?"flex":"none";
+ $("fxRowMonthsN").style.display=k==="months"?"flex":"none";
+ $("fxRowAnchor").style.display=(k==="everyN"||k==="months")?"flex":"none";
 }
 function renderSettings(){
  $("setOpening").value=S.settings.openingBalance||0;
@@ -635,6 +726,7 @@ function editFixed(id){
  if(fx.day)$("fxDay").value=fx.day;
  if(fx.dow!=null)$("fxDow").value=fx.dow;
  if(fx.n)$("fxN").value=fx.n;
+ if(fx.kind==="months"&&fx.n)$("fxMonthsN").value=fx.n;
  if(fx.anchor)$("fxAnchor").value=fx.anchor;
  $("fxStart").value=fx.start||"";
  $("btnAddFixed").textContent="固定費を更新";
@@ -658,10 +750,10 @@ function saveFixed(){
  var fx={
    id:editingFixedId||uid(),type:$("fxType").value,cat:$("fxCat").value,amount:amt,
    memo:$("fxMemo").value,kind:kind,
-   day:kind==="monthly"?(parseInt($("fxDay").value,10)||1):undefined,
-   dow:kind!=="monthly"?parseInt($("fxDow").value,10):undefined,
-   n:kind==="everyN"?(parseInt($("fxN").value,10)||3):undefined,
-   anchor:kind==="everyN"?($("fxAnchor").value||todayStr()):undefined,
+   day:(kind==="monthly"||kind==="months")?(parseInt($("fxDay").value,10)||1):undefined,
+   dow:(kind==="weekly"||kind==="everyN")?parseInt($("fxDow").value,10):undefined,
+   n:kind==="everyN"?(parseInt($("fxN").value,10)||3):(kind==="months"?(parseInt($("fxMonthsN").value,10)||2):undefined),
+   anchor:(kind==="everyN"||kind==="months")?($("fxAnchor").value||todayStr()):undefined,
    start:$("fxStart").value||todayStr()
  };
  if(editingFixedId){
