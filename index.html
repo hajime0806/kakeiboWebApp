@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.1.10</title>
+<title>家計簿 v0.1.11</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -116,7 +116,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.1.10（端末内保存・同期はv0.2）</div>
+  <div class="sub" id="hSub">家計簿 v0.1.11（端末内保存・同期はv0.2）</div>
 </header>
 
 <!-- 入力 -->
@@ -216,7 +216,7 @@ nav.tabs svg{width:21px;height:21px}
 
   <div class="sHead">固定費・定期収入</div>
   <div id="fixedList"></div>
-  <div class="card">
+  <div class="card" id="fxForm" style="scroll-margin-top:110px">
     <div class="fRow"><label>種別</label><select id="fxType"><option value="out">支出</option><option value="in">収入</option></select></div>
     <div class="fRow"><label>分類</label><select id="fxCat"></select></div>
     <div class="fRow"><label>金額</label><input type="number" id="fxAmt" inputmode="numeric" placeholder="円"></div>
@@ -256,7 +256,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.1.10は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.1.11は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
 </section>
 
 <nav class="tabs">
@@ -876,12 +876,10 @@ function renderGraph(){
 /* ===== 設定 ===== */
 var editingFixedId=null;
 function patternText(fx){
- var base;
- if(fx.kind==="monthly")base="毎月"+fx.day+"日";
- else if(fx.kind==="months")base=(fx.n||2)+"ヶ月ごと"+fx.day+"日";
- else if(fx.kind==="weekly")base="毎週"+"日月火水木金土"[fx.dow]+"曜日";
- else base=fx.n+"週ごと"+"日月火水木金土"[fx.dow]+"曜日";
- return base+(fx.end?"、"+fx.end+"まで":"");
+ if(fx.kind==="monthly")return "毎月"+fx.day+"日";
+ if(fx.kind==="months")return (fx.n||2)+"ヶ月ごと"+fx.day+"日";
+ if(fx.kind==="weekly")return "毎週"+"日月火水木金土"[fx.dow]+"曜日";
+ return fx.n+"週ごと"+"日月火水木金土"[fx.dow]+"曜日";
 }
 function fillFxCats(){
  var t=$("fxType").value;var list=t==="out"?S.catsOut:S.catsIn;
@@ -903,7 +901,7 @@ function renderSettings(){
  /* 固定費リスト */
  var h="";
  S.fixed.forEach(function(fx){
-   h+="<div class=\"sItem\"><span>"+(fx.type==="in"?"収入":"支出")+"："+fx.cat+"（"+patternText(fx)+"）"+(fx.memo?"<br><span class=\"small\">"+fx.memo+"</span>":"")+"</span>"
+   h+="<div class=\"sItem\"><span>"+(fx.type==="in"?"収入":"支出")+"："+fx.cat+"（"+patternText(fx)+"）"+(fx.end?"<br><span class=\"small\">期限："+fx.end+"まで</span>":"")+(fx.memo?"<br><span class=\"small\">"+fx.memo+"</span>":"")+"</span>"
      +"<span><button data-fxedit=\""+fx.id+"\" style=\"margin-right:6px\">編集</button><button data-fxdel=\""+fx.id+"\">削除</button></span></div>"
      +"<div class=\"sItem\" style=\"padding-top:0;border-bottom:1px solid var(--line)\"><span class=\"small\">金額</span><span class=\"sVal\">"+fmt(fx.amount)+"円</span></div>";
  });
@@ -948,6 +946,7 @@ function editFixed(id){
  $("fxEnd").value=fx.end||"";
  $("btnAddFixed").textContent="固定費を更新";
  $("btnCancelFixed").style.display="block";
+ var fcf=$("fxForm");if(fcf&&fcf.scrollIntoView)fcf.scrollIntoView({behavior:"smooth",block:"start"});
 }
 function exitFixedEdit(){
  editingFixedId=null;
