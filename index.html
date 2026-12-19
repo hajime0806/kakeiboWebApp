@@ -2,18 +2,19 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.1.7</title>
+<title>家計簿 v0.1.8</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
 :root{--blue:#4663d8;--blue-d:#3850b8;--ink:#e9ebf2;--mut:#9aa3b5;--line:#2b3040;--bg:#0b0d13;--red:#ff6b6b;--inblue:#5ea8e8;--card:#171b26}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
-body{font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink);max-width:480px;margin:0 auto;padding-bottom:86px}
+input,select,textarea{font-size:16px!important}
+body{touch-action:manipulation;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink);max-width:480px;margin:0 auto;padding-bottom:86px}
 header{background:#080a14;color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:20}
 header .hIcon{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:9px}
 header .ttl{font-size:19px;font-weight:700;text-align:center}
@@ -115,7 +116,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.1.7（端末内保存・同期はv0.2）</div>
+  <div class="sub" id="hSub">家計簿 v0.1.8（端末内保存・同期はv0.2）</div>
 </header>
 
 <!-- 入力 -->
@@ -257,7 +258,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.1.7は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.1.8は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
 </section>
 
 <nav class="tabs">
