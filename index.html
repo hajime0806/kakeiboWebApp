@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.1</title>
+<title>家計簿 v0.3.2</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -129,7 +129,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.3.1（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.2（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -163,11 +163,11 @@ nav.tabs svg{width:21px;height:21px}
     </div>
     <div id="fcBody">
       <div class="fcMainRow"><div class="fcMain" id="fcMain">―</div><div class="fcDiff" id="fcDiff"></div></div>
-      <div class="fcRow"><span id="fcStart">開始残高 ―</span><span></span></div>
-      <div class="fcRow"><span id="fcNow">現在残高 ―</span><span id="fcMin">最低残高 ―</span></div>
+      <div class="fcRow"><span id="fcStart">開始残高 ―</span><span id="fcMin">最低残高 ―</span></div>
+      <div class="fcRow" id="fcNowRow"><span id="fcNow">現在残高 ―</span><span></span></div>
       <div class="fcRow"><span id="fcIn">定期収入 ―</span><span id="fcOut">固定費 ―</span></div>
       <div class="fcRow"><span id="fcFood">食費見込み残 ―</span><span></span></div>
-      <div class="fcRow" id="fcOtherRow" style="display:none"><span id="fcOther">その他の予定 ―</span><span></span></div>
+      <div class="fcRow" id="fcOtherRow" style="display:none"><span id="fcOther">その他の収支 ―</span><span></span></div>
     </div>
   </div>
   <div class="fcCard mf" id="mfCard" style="display:none">
@@ -180,7 +180,7 @@ nav.tabs svg{width:21px;height:21px}
       <div class="fcRow"><span id="mfCarry">月初の繰越 ―</span><span id="mfMin">最低残高 ―</span></div>
       <div class="fcRow"><span id="mfIn">定期収入 ―</span><span id="mfOut">固定費 ―</span></div>
       <div class="fcRow"><span id="mfFood">食費見込み残 ―</span><span></span></div>
-      <div class="fcRow" id="mfOtherRow" style="display:none"><span id="mfOther">その他の予定 ―</span><span></span></div>
+      <div class="fcRow" id="mfOtherRow" style="display:none"><span id="mfOther">その他の収支 ―</span><span></span></div>
     </div>
   </div>
   <div class="card" id="calCard" style="padding:10px">
@@ -280,7 +280,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.3.1：端末内保存＋スプレッドシート自動バックアップ対応。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.3.2：端末内保存＋スプレッドシート自動バックアップ対応。</div>
 </section>
 
 <nav class="tabs">
@@ -583,7 +583,7 @@ function renderMonthForecast(){
  $("mfIn").textContent="定期収入 +"+fmt(r.fixedIn)+" 円";
  $("mfOut").textContent="固定費 -"+fmt(r.fixedOut)+" 円";
  $("mfOtherRow").style.display=r.otherNet!==0?"flex":"none";
- $("mfOther").textContent="その他の予定 "+(r.otherNet>=0?"+":"")+fmt(r.otherNet)+" 円";
+ $("mfOther").textContent="その他の収支 "+(r.otherNet>=0?"+":"")+fmt(r.otherNet)+" 円";
  $("mfFood").textContent="食費見込み残 -"+fmt(r.foodTotal)+" 円";
 }
 var mfOpen=false;
@@ -792,7 +792,7 @@ function actualCycle(P){
  S.entries.forEach(function(e){
    if(e.date<start||e.date>end)return;
    if(e.fixedId){if(e.type==="in")fixedIn+=e.amount;else fixedOut+=e.amount;}
-   else{otherNet+=(e.type==="in"?e.amount:-e.amount);if(e.type==="out"&&e.cat==="食費")foodActual+=e.amount;}
+   else{if(e.type==="out"&&e.cat==="食費"){foodActual+=e.amount;}else{otherNet+=(e.type==="in"?e.amount:-e.amount);}}
  });
  var minBal=baseBal,minDate=baseDate,run=baseBal,cur=start;
  while(cur<=end){
@@ -835,8 +835,10 @@ function renderForecast(){
  var sd=parseD(f.startDate||f.baseDate);
  $("fcStart").textContent="開始残高（"+(sd.getMonth()+1)+"月"+sd.getDate()+"日時点） "+fmt(f.startBal!==undefined?f.startBal:f.baseBal)+" 円";
  if(!got.ended&&f.baseDate===todayStr()){
+   $("fcNowRow").style.display="flex";
    $("fcNow").textContent="現在残高 "+fmt(f.now)+" 円";
  }else{
+   $("fcNowRow").style.display="none";
    $("fcNow").textContent="";
  }
  var md=parseD(f.minDate);
