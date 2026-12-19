@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.1.9</title>
+<title>家計簿 v0.1.10</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -116,7 +116,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.1.9（端末内保存・同期はv0.2）</div>
+  <div class="sub" id="hSub">家計簿 v0.1.10（端末内保存・同期はv0.2）</div>
 </header>
 
 <!-- 入力 -->
@@ -182,10 +182,8 @@ nav.tabs svg{width:21px;height:21px}
       <div><div class="sLab">収入</div><div class="sVal" id="sumIn">0</div></div>
       <div><div class="sLab">支出</div><div class="sVal" id="sumOut">0</div></div>
       <div><div class="sLab">合計</div><div class="sVal" id="sumNet">0</div></div>
-      <div><div class="sLab">繰越金</div><div class="sVal" id="sumCarry">0</div></div>
-      <div><div class="sLab">残高</div><div class="sVal" id="sumBal">0</div></div>
     </div>
-    <div class="small" style="text-align:right;padding-top:5px">単位：万円（100円未満は切り捨て）／収入・支出・残高は固定の予定込み（食費見込みは含みません）</div>
+    <div class="small" style="text-align:right;padding-top:5px">単位：万円（100円未満は切り捨て）／収入・支出は固定の予定込み</div>
   </div>
   <div id="dayList"></div>
 </section>
@@ -258,7 +256,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.1.9は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.1.10は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
 </section>
 
 <nav class="tabs">
@@ -756,9 +754,7 @@ function renderCal(){
  $("sumIn").textContent=fmtMan(mIn);
  $("sumOut").textContent=fmtMan(mOut);
  $("sumNet").textContent=fmtMan(mIn-mOut);
- var carry=projectedBalanceNF(addDays(prefix+"01",-1));
- $("sumCarry").textContent=fmtMan(carry);
- $("sumBal").textContent=fmtMan(projectedBalanceNF(y+"-"+pad2(m+1)+"-"+pad2(dim)));
+ /* 繰越金・残高は v0.1.10 で表示をやめた（予測側と基準が違い乖離して見えるため） */
  /* 日別リスト */
  if(selDay){renderDayDetail(selDay);}else{renderDayList();}
 }
