@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.1.15</title>
+<title>家計簿 v0.1.16</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -51,6 +51,9 @@ header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .fcCard{background:linear-gradient(135deg,#2f4bd0,#4a68e0);color:#fff;border-radius:12px;margin:10px;padding:14px}
 .fcCard .fcT{font-size:13px;opacity:.9}
 .fcCard .fcMain{font-size:27px;font-weight:800;margin:3px 0}
+.fcCard .fcDiff{font-size:15px;font-weight:700;margin:1px 0 3px}
+.fcCard .fcDiff.plus{color:var(--blue)}
+.fcCard .fcDiff.minus{color:var(--red)}
 .fcCard.mf{background:linear-gradient(135deg,#20706a,#2f9e8f)}
 .fcCard.mf .mfHead{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
 .fcCard.mf .mfHeadAmt{font-size:15px;font-weight:700;white-space:nowrap}
@@ -121,7 +124,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.1.15（端末内保存・同期はv0.2）</div>
+  <div class="sub" id="hSub">家計簿 v0.1.16（端末内保存・同期はv0.2）</div>
 </header>
 
 <!-- 入力 -->
@@ -155,6 +158,7 @@ nav.tabs svg{width:21px;height:21px}
     </div>
     <div id="fcBody">
       <div class="fcMain" id="fcMain">―</div>
+      <div class="fcDiff" id="fcDiff"></div>
       <div class="fcRow"><span id="fcNow">現在残高 ―</span><span id="fcMin">最低残高 ―</span></div>
       <div class="fcRow"><span id="fcIn">定期収入 ―</span><span id="fcOut">固定費 ―</span></div>
       <div class="fcRow"><span id="fcFood">食費見込み ―</span><span></span></div>
@@ -261,7 +265,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.1.15は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.1.16は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
 </section>
 
 <nav class="tabs">
@@ -701,6 +705,10 @@ function renderForecast(){
  var pv=parseD(addDays(f.payday,-1));
  $("fcTitle").textContent=isNext?("次の給料日の前日（"+(pv.getMonth()+1)+"月"+pv.getDate()+"日）時点の残額予測"):((pd.getMonth()+1)+"月の給料日の前日（"+pv.getDate()+"日）時点の残額予測");
  $("fcMain").textContent=fmt(f.final)+" 円";
+ var diff=f.final-f.baseBal;
+ var fd=$("fcDiff");
+ fd.textContent="見込み "+(diff>0?"+":"")+(diff===0?"±0":fmt(diff))+" 円";
+ fd.className="fcDiff "+(diff>0?"plus":(diff<0?"minus":""));
  if(f.baseDate===todayStr()){$("fcNow").textContent="現在残高 "+fmt(f.baseBal)+" 円";}
  else{var bd=parseD(f.baseDate);$("fcNow").textContent=(bd.getMonth()+1)+"月"+bd.getDate()+"日時点の残高 "+fmt(f.baseBal)+" 円";}
  var md=parseD(f.minDate);
