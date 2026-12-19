@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.2.0</title>
+<title>家計簿 v0.2.1</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -101,6 +101,7 @@ table.cal .dOut{color:var(--red);font-size:10px;text-align:right;display:block}
 .gRow .gBar{height:16px;background:var(--blue);border-radius:5px}
 .gRow .gBar.in{background:var(--inblue)}
 .gRow .gAmt{width:86px;text-align:right;font-size:13px;flex:none}
+.gRow .gPct{width:56px;text-align:right;font-size:13px;color:var(--mut);flex:none;border-left:1px solid #232838;padding-left:8px}
 /* 設定 */
 .sItem{display:flex;align-items:center;justify-content:space-between;background:var(--card);padding:13px 14px;border-bottom:1px solid var(--line);font-size:15px}
 .sItem .sVal{color:var(--mut);font-size:14px}
@@ -125,7 +126,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.2.0（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.2.1（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -275,7 +276,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.2.0：端末内保存＋スプレッドシート自動バックアップ対応。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.2.1：端末内保存＋スプレッドシート自動バックアップ対応。</div>
 </section>
 
 <nav class="tabs">
@@ -1024,24 +1025,39 @@ function jumpTo(ds){
 }
 /* ===== グラフ ===== */
 var gY,gM,gType="out";
+function monthAgg(y,m,type){
+ var prefix=y+"-"+pad2(m+1)+"-";
+ var agg={};
+ S.entries.forEach(function(e){
+   if(e.date.indexOf(prefix)===0&&e.type===type){agg[e.cat]=(agg[e.cat]||0)+e.amount;}
+ });
+ var genMap={};
+ S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=e;});
+ var first=prefix+"01";
+ var last=prefix+pad2(daysInMonth(y,m));
+ S.fixed.forEach(function(fx){
+   if(fx.type!==type)return;
+   fixedDatesIn(fx,first,last).forEach(function(d){
+     if(!genMap[fx.id+"|"+d]){agg[fx.cat]=(agg[fx.cat]||0)+fx.amount;}
+   });
+ });
+ return agg;
+}
 function renderGraph(){
  $("gTitle").textContent=gY+"年"+(gM+1)+"月";
  $("gSegOut").classList.toggle("on",gType==="out");
  $("gSegIn").classList.toggle("on",gType==="in");
- var prefix=gY+"-"+pad2(gM+1)+"-";
- var agg={};
- S.entries.forEach(function(e){
-   if(e.date.indexOf(prefix)===0&&e.type===gType){agg[e.cat]=(agg[e.cat]||0)+e.amount;}
- });
+ var agg=monthAgg(gY,gM,gType);
  var keys=Object.keys(agg).sort(function(a,b){return agg[b]-agg[a];});
  if(!keys.length){$("graphBody").innerHTML="<div class=\"small\">この月の記録はまだありません。</div>";return;}
  var max=agg[keys[0]];var total=0;keys.forEach(function(k){total+=agg[k];});
  var h="";
  keys.forEach(function(k){
    var pct=Math.max(2,Math.round(agg[k]/max*100));
-   h+="<div class=\"gRow\"><div class=\"gCat\">"+k+"</div><div class=\"gBarW\"><div class=\"gBar"+(gType==="in"?" in":"")+"\" style=\"width:"+pct+"%\"></div></div><div class=\"gAmt\">"+fmt(agg[k])+"円</div></div>";
+   var share=total>0?(Math.round(agg[k]/total*1000)/10).toFixed(1):"0.0";
+   h+="<div class=\"gRow\"><div class=\"gCat\">"+k+"</div><div class=\"gBarW\"><div class=\"gBar"+(gType==="in"?" in":"")+"\" style=\"width:"+pct+"%\"></div></div><div class=\"gAmt\">"+fmt(agg[k])+"円</div><div class=\"gPct\">"+share+"%</div></div>";
  });
- h+="<div class=\"gRow\" style=\"border-top:2px solid var(--line)\"><div class=\"gCat\"><b>合計</b></div><div class=\"gBarW\" style=\"background:none\"></div><div class=\"gAmt\"><b>"+fmt(total)+"円</b></div></div>";
+ h+="<div class=\"gRow\" style=\"border-top:2px solid var(--line)\"><div class=\"gCat\"><b>合計</b></div><div class=\"gBarW\" style=\"background:none\"></div><div class=\"gAmt\"><b>"+fmt(total)+"円</b></div><div class=\"gPct\"><b>100%</b></div></div>";
  $("graphBody").innerHTML=h;
 }
 /* ===== 設定 ===== */
