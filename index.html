@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.2.2</title>
+<title>家計簿 v0.2.3</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -126,7 +126,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.2.2（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.2.3（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -210,6 +210,10 @@ nav.tabs svg{width:21px;height:21px}
       <button id="gSegOut" class="on" type="button">支出</button>
       <button id="gSegIn" type="button">収入</button>
     </div>
+    <div class="seg">
+      <button id="gModeCycle" class="on" type="button">給料日間</button>
+      <button id="gModeMonth" type="button">月末締め</button>
+    </div>
     <div id="graphBody"></div>
     <div class="small" style="margin-top:8px">金額は入力した実額のまま記録・集計しています。</div>
   </div>
@@ -276,7 +280,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.2.2：端末内保存＋スプレッドシート自動バックアップ対応。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.2.3：端末内保存＋スプレッドシート自動バックアップ対応。</div>
 </section>
 
 <nav class="tabs">
@@ -1024,38 +1028,67 @@ function jumpTo(ds){
  renderCal();
 }
 /* ===== グラフ ===== */
-var gY,gM,gType="out";
-function monthAgg(y,m,type){
- var prefix=y+"-"+pad2(m+1)+"-";
+var gY,gM,gType="out",gMode="cycle",gCycleStart=null;
+function rangeAgg(fromStr,toStr,type){
  var agg={};
  S.entries.forEach(function(e){
-   if(e.date.indexOf(prefix)===0&&e.type===type){agg[e.cat]=(agg[e.cat]||0)+e.amount;}
+   if(e.date>=fromStr&&e.date<=toStr&&e.type===type){agg[e.cat]=(agg[e.cat]||0)+e.amount;}
  });
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=e;});
- var first=prefix+"01";
- var last=prefix+pad2(daysInMonth(y,m));
  S.fixed.forEach(function(fx){
    if(fx.type!==type)return;
-   fixedDatesIn(fx,first,last).forEach(function(d){
+   fixedDatesIn(fx,fromStr,toStr).forEach(function(d){
      if(!genMap[fx.id+"|"+d]){agg[fx.cat]=(agg[fx.cat]||0)+fx.amount;}
    });
  });
  return agg;
 }
+function monthAgg(y,m,type){
+ var prefix=y+"-"+pad2(m+1)+"-";
+ return rangeAgg(prefix+"01",prefix+pad2(daysInMonth(y,m)),type);
+}
+function cycleStartOf(ds){
+ var d=parseD(ds);
+ var p=paydayInMonth(d.getFullYear(),d.getMonth());
+ if(ds>=p)return p;
+ var y=d.getFullYear(),m=d.getMonth()-1;
+ if(m<0){m=11;y--;}
+ return paydayInMonth(y,m);
+}
+function graphRange(){
+ if(gMode==="month"){
+   var prefix=gY+"-"+pad2(gM+1)+"-";
+   return {from:prefix+"01",to:prefix+pad2(daysInMonth(gY,gM)),title:gY+"年"+(gM+1)+"月"};
+ }
+ var from=gCycleStart||cycleStartOf(todayStr());
+ var d=parseD(from);
+ var y=d.getFullYear(),m=d.getMonth()+1;
+ if(m>11){m=0;y++;}
+ var to=addDays(paydayInMonth(y,m),-1);
+ var fd=parseD(from),td=parseD(to);
+ return {from:from,to:to,title:fd.getFullYear()+"年"+(fd.getMonth()+1)+"/"+fd.getDate()+"〜"+(td.getMonth()+1)+"/"+td.getDate()};
+}
 function renderGraph(){
- $("gTitle").textContent=gY+"年"+(gM+1)+"月";
+ var r=graphRange();
+ $("gTitle").textContent=r.title;
  $("gSegOut").classList.toggle("on",gType==="out");
  $("gSegIn").classList.toggle("on",gType==="in");
- var agg=monthAgg(gY,gM,gType);
+ $("gModeCycle").classList.toggle("on",gMode==="cycle");
+ $("gModeMonth").classList.toggle("on",gMode==="month");
+ var agg=rangeAgg(r.from,r.to,gType);
  if(gType==="out"){
-   var inputFood=agg["食費"]||0;
-   if("食費" in agg){delete agg["食費"];agg["入力食費"]=inputFood;}
-   var estFood=(S.settings.foodPerDay||0)*daysInMonth(gY,gM)-inputFood;
-   if(estFood>0)agg["見込み食費"]=estFood;
+   var tom=addDays(todayStr(),1);
+   var estFrom=r.from>tom?r.from:tom;
+   if(estFrom<=r.to){
+     var n=0,c=estFrom;
+     while(c<=r.to){n++;c=addDays(c,1);}
+     var estFood=(S.settings.foodPerDay||0)*n;
+     if(estFood>0)agg["見込み食費"]=estFood;
+   }
  }
  var keys=Object.keys(agg).sort(function(a,b){return agg[b]-agg[a];});
- if(!keys.length){$("graphBody").innerHTML="<div class=\"small\">この月の記録はまだありません。</div>";return;}
+ if(!keys.length){$("graphBody").innerHTML="<div class=\"small\">この期間の記録はまだありません。</div>";return;}
  var max=agg[keys[0]];var total=0;keys.forEach(function(k){total+=agg[k];});
  var h="";
  keys.forEach(function(k){
@@ -1237,6 +1270,8 @@ function syncRestore(){
 function init(){
  loadState();generateFixed();
  var now=new Date();calY=now.getFullYear();calM=now.getMonth();gY=calY;gM=calM;
+ gMode=(S.settings.graphMode==="month")?"month":"cycle";
+ gCycleStart=cycleStartOf(todayStr());
  $("inDate").value=todayStr();
  buildPad();buildWheel(0);updAmt();
  $("segOut").addEventListener("click",function(){setType("out");});
@@ -1262,8 +1297,18 @@ function init(){
    selDay=nd;var sdd=parseD(nd);calY=sdd.getFullYear();calM=sdd.getMonth();
    renderCal();
  });
- $("gPrev").addEventListener("click",function(){gM--;if(gM<0){gM=11;gY--;}renderGraph();});
- $("gNext").addEventListener("click",function(){gM++;if(gM>11){gM=0;gY++;}renderGraph();});
+ $("gPrev").addEventListener("click",function(){
+   if(gMode==="month"){gM--;if(gM<0){gM=11;gY--;}}
+   else{var d=parseD(gCycleStart||cycleStartOf(todayStr()));var y=d.getFullYear(),m=d.getMonth()-1;if(m<0){m=11;y--;}gCycleStart=paydayInMonth(y,m);}
+   renderGraph();
+ });
+ $("gNext").addEventListener("click",function(){
+   if(gMode==="month"){gM++;if(gM>11){gM=0;gY++;}}
+   else{var d=parseD(gCycleStart||cycleStartOf(todayStr()));var y=d.getFullYear(),m=d.getMonth()+1;if(m>11){m=0;y++;}gCycleStart=paydayInMonth(y,m);}
+   renderGraph();
+ });
+ $("gModeCycle").addEventListener("click",function(){gMode="cycle";gCycleStart=cycleStartOf(todayStr());S.settings.graphMode="cycle";saveState();renderGraph();});
+ $("gModeMonth").addEventListener("click",function(){gMode="month";var n2=new Date();gY=n2.getFullYear();gM=n2.getMonth();S.settings.graphMode="month";saveState();renderGraph();});
  $("gSegOut").addEventListener("click",function(){gType="out";renderGraph();});
  $("gSegIn").addEventListener("click",function(){gType="in";renderGraph();});
  /* 設定 */
