@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.1.5</title>
+<title>家計簿 v0.1.6</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -73,6 +73,7 @@ table.cal td.sel{outline:2px solid var(--blue);outline-offset:-2px;background:#1
 table.cal .dIn{color:var(--inblue);font-size:10px;text-align:right;display:block}
 table.cal .dOut{color:var(--red);font-size:10px;text-align:right;display:block}
 .sumRow{display:flex;border-top:2px solid var(--line);margin-top:8px}
+.sumRow>div:not(:last-child){border-right:1px solid var(--line)}
 .sumRow div{flex:1;text-align:center;padding:8px 2px}
 .sumRow .sLab{font-size:11px;color:var(--mut)}
 .sumRow .sVal{font-size:16px;font-weight:700}
@@ -114,7 +115,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.1.5（端末内保存・同期はv0.2）</div>
+  <div class="sub" id="hSub">家計簿 v0.1.6（端末内保存・同期はv0.2）</div>
 </header>
 
 <!-- 入力 -->
@@ -183,7 +184,7 @@ nav.tabs svg{width:21px;height:21px}
       <div><div class="sLab">繰越金</div><div class="sVal" id="sumCarry">0</div></div>
       <div><div class="sLab">残高</div><div class="sVal" id="sumBal">0</div></div>
     </div>
-    <div class="small" style="text-align:right;padding-top:5px">収入・支出・残高は固定の予定込み（食費見込みは含みません）</div>
+    <div class="small" style="text-align:right;padding-top:5px">単位：万円（100円未満は切り捨て）／収入・支出・残高は固定の予定込み（食費見込みは含みません）</div>
   </div>
   <div id="dayList"></div>
 </section>
@@ -254,7 +255,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.1.5は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.1.6は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
 </section>
 
 <nav class="tabs">
@@ -286,6 +287,12 @@ function addDays(s,n){var d=parseD(s);d.setDate(d.getDate()+n);return dstr(d);}
 function daysInMonth(y,m){return new Date(y,m+1,0).getDate();}
 function uid(){return "e"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);}
 function fmt(n){return n.toLocaleString("ja-JP");}
+function fmtMan(n){
+ var v=Math.trunc(n/100)*100;
+ var s=(v/10000).toFixed(2);
+ if(s.slice(-1)==="0")s=s.slice(0,-1);
+ return s;
+}
 function roundRec(type,cat,actual){
  if(type==="in")return actual;
  if(((S&&S.settings&&S.settings.noRound)||["立替"]).indexOf(cat)>=0)return actual;
@@ -734,12 +741,12 @@ function renderCal(){
      if(fixedDatesIn(sfx,sds,sds).length){if(sfx.type==="in")mIn+=sfx.amount;else mOut+=sfx.amount;}
    }
  }
- $("sumIn").textContent=fmt(mIn);
- $("sumOut").textContent=fmt(mOut);
- $("sumNet").textContent=fmt(mIn-mOut);
+ $("sumIn").textContent=fmtMan(mIn);
+ $("sumOut").textContent=fmtMan(mOut);
+ $("sumNet").textContent=fmtMan(mIn-mOut);
  var carry=projectedBalanceNF(addDays(prefix+"01",-1));
- $("sumCarry").textContent=fmt(carry);
- $("sumBal").textContent=fmt(projectedBalanceNF(y+"-"+pad2(m+1)+"-"+pad2(dim)));
+ $("sumCarry").textContent=fmtMan(carry);
+ $("sumBal").textContent=fmtMan(projectedBalanceNF(y+"-"+pad2(m+1)+"-"+pad2(dim)));
  /* 日別リスト */
  if(selDay){renderDayDetail(selDay);}else{renderDayList();}
 }
