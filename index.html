@@ -49,6 +49,9 @@ header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .fcCard .fcT{font-size:13px;opacity:.9}
 .fcCard .fcMain{font-size:27px;font-weight:800;margin:3px 0}
 .fcCard.mf{background:linear-gradient(135deg,#20706a,#2f9e8f)}
+.fcCard.mf .mfHead{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
+.fcCard.mf .mfHeadAmt{font-size:15px;font-weight:700;white-space:nowrap}
+.fcCard.mf .mfChev{font-size:13px;opacity:.85}
 .fcCard .fcRow{display:flex;justify-content:space-between;font-size:13px;margin-top:5px;opacity:.95}
 .mNav{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 8px}
 .mNav button{border:0;background:transparent;font-size:22px;color:var(--blue);padding:4px 12px}
@@ -136,11 +139,15 @@ nav.tabs svg{width:21px;height:21px}
     <div class="fcRow"><span id="fcFixed">固定費予定 ―</span><span id="fcFood">食費見込み ―</span></div>
   </div>
   <div class="fcCard mf" id="mfCard" style="display:none">
-    <div class="fcT" id="mfTitle">月の予測</div>
-    <div class="fcMain" id="mfMain">―</div>
-    <div class="fcRow"><span id="mfCarry">月初の繰越 ―</span><span id="mfMin">最低残高 ―</span></div>
-    <div class="fcRow"><span id="mfFixed">固定の収支 ―</span><span id="mfFood">食費見込み ―</span></div>
-    <div class="fcRow"><span id="mfPerDay">使える目安 ―</span></div>
+    <div class="mfHead" id="mfHead">
+      <span class="fcT" id="mfTitle">月の予測</span>
+      <span><span class="mfHeadAmt" id="mfHeadAmt">―</span> <span class="mfChev" id="mfChev">▸</span></span>
+    </div>
+    <div id="mfBody" style="display:none">
+      <div class="fcMain" id="mfMain">―</div>
+      <div class="fcRow"><span id="mfCarry">月初の繰越 ―</span><span id="mfMin">最低残高 ―</span></div>
+      <div class="fcRow"><span id="mfFixed">固定の収支 ―</span><span id="mfFood">食費見込み ―</span></div>
+    </div>
   </div>
   <div class="card" style="padding:10px">
     <div class="mNav">
@@ -347,35 +354,34 @@ function nextPaydayStr(fromStr){
  if(cand<=fromStr){m++;if(m>11){m=0;y++;}cand=y+"-"+pad2(m+1)+"-"+pad2(Math.min(pd,daysInMonth(y,m)));}
  return cand;
 }
-function forecast(){
+function forecastTo(targetStr){
  var today=todayStr();
- var payday=nextPaydayStr(today);
  var bal=balanceUpTo(today);
  var minBal=bal,minDate=today;
  var fixedNet=0,foodTotal=0,foodDays=0;
+ var genMap={};
+ S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=true;});
  var cur=addDays(today,1);
- while(cur<payday){
+ while(cur<targetStr){
+   var dayNet=-(S.settings.foodPerDay||0);
+   foodTotal+=(S.settings.foodPerDay||0);foodDays++;
+   S.entries.forEach(function(e){if(e.date===cur)dayNet+=(e.type==="in"?e.amount:-e.amount);});
    for(var i=0;i<S.fixed.length;i++){
      var fx=S.fixed[i];
-     var ds=fixedDatesIn(fx,cur,cur);
-     if(ds.length){fixedNet+=(fx.type==="in"?fx.amount:-fx.amount);}
+     if(genMap[fx.id+"|"+cur])continue;
+     if(fixedDatesIn(fx,cur,cur).length){var sg=(fx.type==="in"?fx.amount:-fx.amount);dayNet+=sg;fixedNet+=sg;}
    }
-   foodTotal+= (S.settings.foodPerDay||0);foodDays++;
+   bal+=dayNet;
+   if(bal<minBal){minBal=bal;minDate=cur;}
    cur=addDays(cur,1);
  }
- /* 日ごとに最低残高を追う */
- var b2=bal;cur=addDays(today,1);
- while(cur<payday){
-   var dayNet=-(S.settings.foodPerDay||0);
-   for(var j=0;j<S.fixed.length;j++){
-     var f2=S.fixed[j];
-     if(fixedDatesIn(f2,cur,cur).length){dayNet+=(f2.type==="in"?f2.amount:-f2.amount);}
-   }
-   b2+=dayNet;
-   if(b2<minBal){minBal=b2;minDate=cur;}
-   cur=addDays(cur,1);
- }
- return {payday:payday,now:bal,final:bal+fixedNet-foodTotal,min:minBal,minDate:minDate,fixedNet:fixedNet,foodTotal:foodTotal,foodDays:foodDays};
+ return {payday:targetStr,now:bal,final:bal,min:minBal,minDate:minDate,fixedNet:fixedNet,foodTotal:foodTotal,foodDays:foodDays};
+}
+function paydayForMonth(y,m){
+ var pd=S.settings.payday||15;
+ var t=y+"-"+pad2(m+1)+"-"+pad2(Math.min(pd,daysInMonth(y,m)));
+ if(t<=todayStr())t=nextPaydayStr(todayStr());
+ return t;
 }
 /* ===== 表示中の月の予測 ===== */
 function projectedBalanceTo(dateStr){
@@ -423,7 +429,7 @@ function monthForecast(y,m){
  }
  if(minBal===null){minBal=bal;}
  return {start:startBal,end:bal,fixed:fixedAll,foodTotal:foodTotal,foodDays:foodDays,
-   perDay:foodDays>0?Math.floor(bal/foodDays):0,min:minBal,minDate:minDate};
+   min:minBal,minDate:minDate};
 }
 function renderMonthForecast(){
  var card=$("mfCard");
@@ -433,14 +439,19 @@ function renderMonthForecast(){
  var r=monthForecast(calY,calM);
  var isCur=(mEnd>=todayStr()&&todayStr()>=(calY+"-"+pad2(calM+1)+"-01"));
  $("mfTitle").textContent=(calM+1)+"月の予測（月末時点）";
+ $("mfHeadAmt").textContent=fmt(r.end)+" 円";
+ $("mfBody").style.display=mfOpen?"block":"none";
+ $("mfHeadAmt").style.display=mfOpen?"none":"";
+ $("mfChev").textContent=mfOpen?"▾":"▸";
  $("mfMain").textContent=fmt(r.end)+" 円";
  $("mfCarry").textContent="月初の繰越 "+fmt(r.start)+" 円";
  var md=parseD(r.minDate);
  $("mfMin").textContent="最低残高 "+fmt(r.min)+" 円（"+(md.getMonth()+1)+"/"+md.getDate()+"）";
  $("mfFixed").textContent="固定の収支 "+(r.fixed>=0?"+":"")+fmt(r.fixed)+" 円";
  $("mfFood").textContent="食費見込み -"+fmt(r.foodTotal)+" 円（"+r.foodDays+"日分）";
- $("mfPerDay").textContent=r.foodDays>0?("あと使える目安 1日あたり "+fmt(r.perDay)+" 円（食費見込みを引いた後）"):"";
 }
+var mfOpen=false;
+function toggleMf(){mfOpen=!mfOpen;renderMonthForecast();}
 /* ===== UI共通 ===== */
 function $(id){return document.getElementById(id);}
 var toastTimer=null;
@@ -575,9 +586,10 @@ function deleteEntry(){
 /* ===== カレンダー ===== */
 var calY,calM;
 function renderForecast(){
- var f=forecast();
+ var f=forecastTo(paydayForMonth(calY,calM));
  var pd=parseD(f.payday);
- $("fcTitle").textContent="次の給料日（"+(pd.getMonth()+1)+"月"+pd.getDate()+"日）時点の残額予測";
+ var isNext=(f.payday===nextPaydayStr(todayStr()));
+ $("fcTitle").textContent=isNext?("次の給料日（"+(pd.getMonth()+1)+"月"+pd.getDate()+"日）時点の残額予測"):((pd.getMonth()+1)+"月の給料日（"+pd.getDate()+"日）時点の残額予測");
  $("fcMain").textContent=fmt(f.final)+" 円";
  $("fcNow").textContent="現在残高 "+fmt(f.now)+" 円";
  var md=parseD(f.minDate);
@@ -782,6 +794,7 @@ function init(){
  $("tabCal").addEventListener("click",function(){showView("cal");});
  $("tabGraph").addEventListener("click",function(){showView("graph");});
  $("tabSet").addEventListener("click",function(){showView("set");});
+ $("mfHead").addEventListener("click",toggleMf);
  $("mPrev").addEventListener("click",function(){calM--;if(calM<0){calM=11;calY--;}renderCal();});
  $("mNext").addEventListener("click",function(){calM++;if(calM>11){calM=0;calY++;}renderCal();});
  $("gPrev").addEventListener("click",function(){gM--;if(gM<0){gM=11;gY--;}renderGraph();});
