@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>家計簿 v0.1</title>
+<title>家計簿 v0.1.3</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -62,6 +62,12 @@ table.cal th.sun{color:#d33}table.cal th.sat{color:#2f7fd0}
 table.cal td{border:1px solid #eee;height:56px;vertical-align:top;padding:3px 4px;font-size:13px;background:#fff}
 table.cal td.outM{color:#ccc;background:#fafafa}
 table.cal td.today{background:#eef2ff;outline:2px solid var(--blue);outline-offset:-2px}
+table.cal td{cursor:pointer}
+table.cal td.sel{outline:2px solid var(--blue);outline-offset:-2px;background:#f4f7ff}
+.fcCard .fcHead{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
+.fcCard .fcHeadAmt{font-size:15px;font-weight:700;white-space:nowrap}
+.fcCard .fcChev{font-size:13px;opacity:.85}
+.backBtn{font-size:12px;color:var(--blue);background:#fff;border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;float:right}
 table.cal .dIn{color:var(--inblue);font-size:10px;text-align:right;display:block}
 table.cal .dOut{color:var(--red);font-size:10px;text-align:right;display:block}
 .sumRow{display:flex;border-top:2px solid var(--line);margin-top:8px}
@@ -105,7 +111,7 @@ nav.tabs svg{width:21px;height:21px}
 <body>
 <header>
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.1（端末内保存・同期はv0.2）</div>
+  <div class="sub" id="hSub">家計簿 v0.1.3（端末内保存・同期はv0.2）</div>
 </header>
 
 <!-- 入力 -->
@@ -132,11 +138,18 @@ nav.tabs svg{width:21px;height:21px}
 
 <!-- カレンダー -->
 <section class="view" id="viewCal">
-  <div class="fcCard">
-    <div class="fcT" id="fcTitle">次の給料日までの予測</div>
-    <div class="fcMain" id="fcMain">―</div>
-    <div class="fcRow"><span id="fcNow">現在残高 ―</span><span id="fcMin">最低残高 ―</span></div>
-    <div class="fcRow"><span id="fcFixed">固定費予定 ―</span><span id="fcFood">食費見込み ―</span></div>
+  <div class="fcCard" id="fcCard">
+    <div class="fcHead" id="fcHead">
+      <span class="fcT" id="fcTitle">次の給料日までの予測</span>
+      <span><span class="fcHeadAmt" id="fcHeadAmt">―</span> <span class="fcChev" id="fcChev">▾</span></span>
+    </div>
+    <div id="fcBody">
+      <div class="fcMain" id="fcMain">―</div>
+      <div class="fcRow"><span id="fcNow">現在残高 ―</span><span id="fcMin">最低残高 ―</span></div>
+      <div class="fcRow"><span id="fcIn">定期収入 ―</span><span id="fcOut">固定費 ―</span></div>
+      <div class="fcRow"><span id="fcFood">食費見込み ―</span><span></span></div>
+      <div class="fcRow" id="fcOtherRow" style="display:none"><span id="fcOther">その他の予定 ―</span><span></span></div>
+    </div>
   </div>
   <div class="fcCard mf" id="mfCard" style="display:none">
     <div class="mfHead" id="mfHead">
@@ -146,7 +159,9 @@ nav.tabs svg{width:21px;height:21px}
     <div id="mfBody" style="display:none">
       <div class="fcMain" id="mfMain">―</div>
       <div class="fcRow"><span id="mfCarry">月初の繰越 ―</span><span id="mfMin">最低残高 ―</span></div>
-      <div class="fcRow"><span id="mfFixed">固定の収支 ―</span><span id="mfFood">食費見込み ―</span></div>
+      <div class="fcRow"><span id="mfIn">定期収入 ―</span><span id="mfOut">固定費 ―</span></div>
+      <div class="fcRow"><span id="mfFood">食費見込み ―</span><span></span></div>
+      <div class="fcRow" id="mfOtherRow" style="display:none"><span id="mfOther">その他の予定 ―</span><span></span></div>
     </div>
   </div>
   <div class="card" style="padding:10px">
@@ -235,7 +250,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.1は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.1.3は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
 </section>
 
 <nav class="tabs">
@@ -359,23 +374,24 @@ function forecastTo(targetStr){
  var bal=balanceUpTo(today);
  var minBal=bal,minDate=today;
  var fixedNet=0,foodTotal=0,foodDays=0;
+ var fixedIn=0,fixedOut=0,otherNet=0;
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=true;});
  var cur=addDays(today,1);
  while(cur<targetStr){
    var dayNet=-(S.settings.foodPerDay||0);
    foodTotal+=(S.settings.foodPerDay||0);foodDays++;
-   S.entries.forEach(function(e){if(e.date===cur)dayNet+=(e.type==="in"?e.amount:-e.amount);});
+   S.entries.forEach(function(e){if(e.date===cur){var es=(e.type==="in"?e.amount:-e.amount);dayNet+=es;if(!e.fixedId)otherNet+=es;}});
    for(var i=0;i<S.fixed.length;i++){
      var fx=S.fixed[i];
      if(genMap[fx.id+"|"+cur])continue;
-     if(fixedDatesIn(fx,cur,cur).length){var sg=(fx.type==="in"?fx.amount:-fx.amount);dayNet+=sg;fixedNet+=sg;}
+     if(fixedDatesIn(fx,cur,cur).length){var sg=(fx.type==="in"?fx.amount:-fx.amount);dayNet+=sg;fixedNet+=sg;if(fx.type==="in")fixedIn+=fx.amount;else fixedOut+=fx.amount;}
    }
    bal+=dayNet;
    if(bal<minBal){minBal=bal;minDate=cur;}
    cur=addDays(cur,1);
  }
- return {payday:targetStr,now:bal,final:bal,min:minBal,minDate:minDate,fixedNet:fixedNet,foodTotal:foodTotal,foodDays:foodDays};
+ return {payday:targetStr,now:bal,final:bal,min:minBal,minDate:minDate,fixedNet:fixedNet,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:otherNet,foodTotal:foodTotal,foodDays:foodDays};
 }
 function paydayForMonth(y,m){
  var pd=S.settings.payday||15;
@@ -408,18 +424,18 @@ function monthForecast(y,m){
  var today=todayStr();
  var bal=projectedBalanceTo(addDays(y+"-"+pad2(m+1)+"-01",-1));
  var startBal=bal,minBal=null,minDate=y+"-"+pad2(m+1)+"-01";
- var fixedAll=0,foodTotal=0,foodDays=0;
+ var fixedIn=0,fixedOut=0,otherNet=0,foodTotal=0,foodDays=0;
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=true;});
  for(var d=1;d<=dim;d++){
    var ds=y+"-"+pad2(m+1)+"-"+pad2(d);
    var net=0;
-   S.entries.forEach(function(e){if(e.date===ds)net+=(e.type==="in"?e.amount:-e.amount);});
+   S.entries.forEach(function(e){if(e.date===ds){var es2=(e.type==="in"?e.amount:-e.amount);net+=es2;if(!e.fixedId)otherNet+=es2;}});
    for(var i=0;i<S.fixed.length;i++){
      var fx=S.fixed[i];
      if(fixedDatesIn(fx,ds,ds).length){
        var sgn=(fx.type==="in"?fx.amount:-fx.amount);
-       fixedAll+=sgn;
+       if(fx.type==="in")fixedIn+=fx.amount;else fixedOut+=fx.amount;
        if(!genMap[fx.id+"|"+ds])net+=sgn;
      }
    }
@@ -428,7 +444,7 @@ function monthForecast(y,m){
    if(ds>=today&&(minBal===null||bal<minBal)){minBal=bal;minDate=ds;}
  }
  if(minBal===null){minBal=bal;}
- return {start:startBal,end:bal,fixed:fixedAll,foodTotal:foodTotal,foodDays:foodDays,
+ return {start:startBal,end:bal,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:otherNet,foodTotal:foodTotal,foodDays:foodDays,
    min:minBal,minDate:minDate};
 }
 function renderMonthForecast(){
@@ -447,7 +463,10 @@ function renderMonthForecast(){
  $("mfCarry").textContent="月初の繰越 "+fmt(r.start)+" 円";
  var md=parseD(r.minDate);
  $("mfMin").textContent="最低残高 "+fmt(r.min)+" 円（"+(md.getMonth()+1)+"/"+md.getDate()+"）";
- $("mfFixed").textContent="固定の収支 "+(r.fixed>=0?"+":"")+fmt(r.fixed)+" 円";
+ $("mfIn").textContent="定期収入 +"+fmt(r.fixedIn)+" 円";
+ $("mfOut").textContent="固定費 -"+fmt(r.fixedOut)+" 円";
+ $("mfOtherRow").style.display=r.otherNet!==0?"flex":"none";
+ $("mfOther").textContent="その他の予定 "+(r.otherNet>=0?"+":"")+fmt(r.otherNet)+" 円";
  $("mfFood").textContent="食費見込み -"+fmt(r.foodTotal)+" 円（"+r.foodDays+"日分）";
 }
 var mfOpen=false;
@@ -594,9 +613,18 @@ function renderForecast(){
  $("fcNow").textContent="現在残高 "+fmt(f.now)+" 円";
  var md=parseD(f.minDate);
  $("fcMin").textContent="最低残高 "+fmt(f.min)+" 円（"+(md.getMonth()+1)+"/"+md.getDate()+"）";
- $("fcFixed").textContent="固定費・定期収入 "+(f.fixedNet>=0?"+":"")+fmt(f.fixedNet)+" 円";
+ $("fcIn").textContent="定期収入 +"+fmt(f.fixedIn)+" 円";
+ $("fcOut").textContent="固定費 -"+fmt(f.fixedOut)+" 円";
  $("fcFood").textContent="食費見込み -"+fmt(f.foodTotal)+" 円（"+f.foodDays+"日分）";
+ $("fcOtherRow").style.display=f.otherNet!==0?"flex":"none";
+ $("fcOther").textContent="その他の予定 "+(f.otherNet>=0?"+":"")+fmt(f.otherNet)+" 円";
+ $("fcHeadAmt").textContent=fmt(f.final)+" 円";
+ $("fcBody").style.display=fcOpen?"block":"none";
+ $("fcHeadAmt").style.display=fcOpen?"none":"";
+ $("fcChev").textContent=fcOpen?"▾":"▸";
 }
+var fcOpen=true;
+function toggleFc(){fcOpen=!fcOpen;renderForecast();}
 function renderCal(){
  renderForecast();
  renderMonthForecast();
@@ -610,9 +638,22 @@ function renderCal(){
    if(!sums[e.date])sums[e.date]={i:0,o:0};
    if(e.type==="in")sums[e.date].i+=e.amount;else sums[e.date].o+=e.amount;
  });
+ var genMapC={};
+ S.entries.forEach(function(e){if(e.fixedId)genMapC[e.fixedId+"|"+e.date]=true;});
+ function addFixedC(dateS){
+   for(var fi=0;fi<S.fixed.length;fi++){
+     var fxc=S.fixed[fi];
+     if(genMapC[fxc.id+"|"+dateS])continue;
+     if(fixedDatesIn(fxc,dateS,dateS).length){
+       if(!sums[dateS])sums[dateS]={i:0,o:0};
+       if(fxc.type==="in")sums[dateS].i+=fxc.amount;else sums[dateS].o+=fxc.amount;
+     }
+   }
+ }
  var html="<tr>";var cell=0;
  function cellHtml(dayNum,dateS,outM){
-   var s=sums[dateS];var h="<td class=\""+(outM?"outM":"")+(dateS===todayStr()?" today":"")+"\">"+dayNum;
+   addFixedC(dateS);
+   var s=sums[dateS];var h="<td data-date=\""+dateS+"\" class=\""+(outM?"outM":"")+(dateS===todayStr()?" today":"")+(dateS===selDay?" sel":"")+"\">"+dayNum;
    if(s){if(s.i)h+="<span class=\"dIn\">"+fmt(s.i)+"</span>";if(s.o)h+="<span class=\"dOut\">"+fmt(s.o)+"</span>";}
    return h+"</td>";
  }
@@ -623,6 +664,8 @@ function renderCal(){
  for(i=1;i<=tail;i++){var nm=m+1,ny=y;if(nm>11){nm=0;ny++;}html+=cellHtml(i,ny+"-"+pad2(nm+1)+"-"+pad2(i),true);}
  html+="</tr>";
  $("calBody").innerHTML=html;
+ var tds=$("calBody").querySelectorAll("td[data-date]");
+ for(var t=0;t<tds.length;t++){tds[t].addEventListener("click",function(){selectDay(this.getAttribute("data-date"));});}
  var mIn=0,mOut=0;var prefix=y+"-"+pad2(m+1)+"-";
  S.entries.forEach(function(e){if(e.date.indexOf(prefix)===0){if(e.type==="in")mIn+=e.amount;else mOut+=e.amount;}});
  $("sumIn").textContent=fmt(mIn);
@@ -632,6 +675,12 @@ function renderCal(){
  $("sumCarry").textContent=fmt(carry);
  $("sumBal").textContent=fmt(balanceUpTo(y+"-"+pad2(m+1)+"-"+pad2(dim)));
  /* 日別リスト */
+ if(selDay){renderDayDetail(selDay);}else{renderDayList();}
+}
+var selDay=null;
+function selectDay(ds){selDay=(selDay===ds?null:ds);renderCal();}
+function renderDayList(){
+ var prefix=calY+"-"+pad2(calM+1)+"-";
  var byDate={};
  S.entries.forEach(function(e){if(e.date.indexOf(prefix)===0){(byDate[e.date]=byDate[e.date]||[]).push(e);}});
  var dates=Object.keys(byDate).sort().reverse();
@@ -649,6 +698,34 @@ function renderCal(){
  });
  $("dayList").innerHTML=lh||"<div class=\"small\" style=\"padding:14px\">この月の記録はまだありません。</div>";
  var rows=$("dayList").querySelectorAll(".eRow");
+ for(var r=0;r<rows.length;r++){rows[r].addEventListener("click",function(){editEntry(this.getAttribute("data-eid"));});}
+}
+function renderDayDetail(ds){
+ var dd=parseD(ds);var dow="日月火水木金土"[dd.getDay()];
+ var items=[];
+ S.entries.forEach(function(e){if(e.date===ds)items.push({cat:e.cat,memo:e.memo||"",amount:e.amount,type:e.type,eid:e.id,fx:!!e.fixedId,plan:false});});
+ var genMapD={};
+ S.entries.forEach(function(e){if(e.fixedId)genMapD[e.fixedId+"|"+e.date]=true;});
+ S.fixed.forEach(function(fx){
+   if(genMapD[fx.id+"|"+ds])return;
+   if(fixedDatesIn(fx,ds,ds).length)items.push({cat:fx.cat,memo:fx.memo||"",amount:fx.amount,type:fx.type,eid:null,fx:true,plan:true});
+ });
+ var ti=0,to=0;
+ items.forEach(function(it){if(it.type==="in")ti+=it.amount;else to+=it.amount;});
+ var h="<div class=\"dayHead\">"+(dd.getMonth()+1)+"月"+dd.getDate()+"日（"+dow+"）の明細 <button type=\"button\" class=\"backBtn\" id=\"dayBack\">一覧に戻る</button></div>";
+ if(!items.length)h+="<div class=\"small\" style=\"padding:14px\">この日の記録・予定はありません。</div>";
+ items.forEach(function(it){
+   h+="<div class=\"eRow\""+(it.eid?" data-eid=\""+it.eid+"\"":"")+">"
+     +"<span class=\"eCat\">"+it.cat+"</span>"
+     +(it.fx?"<span class=\"fx\">"+(it.plan?"予定":"固定")+"</span>":"")
+     +"<span class=\"eMemo\">"+it.memo+"</span>"
+     +"<span class=\"eAmt"+(it.type==="in"?" in":"")+"\">"+(it.type==="in"?"+":"")+fmt(it.amount)+"円</span></div>";
+ });
+ if(items.length)h+="<div class=\"eRow\" style=\"cursor:default\"><span class=\"eCat\">合計</span><span class=\"eMemo\"></span><span class=\"eAmt\">収入 "+fmt(ti)+"円 ／ 支出 "+fmt(to)+"円</span></div>";
+ $("dayList").innerHTML=h;
+ var bb=$("dayBack");
+ if(bb)bb.addEventListener("click",function(){selDay=null;renderCal();});
+ var rows=$("dayList").querySelectorAll(".eRow[data-eid]");
  for(var r=0;r<rows.length;r++){rows[r].addEventListener("click",function(){editEntry(this.getAttribute("data-eid"));});}
 }
 /* ===== グラフ ===== */
@@ -795,8 +872,9 @@ function init(){
  $("tabGraph").addEventListener("click",function(){showView("graph");});
  $("tabSet").addEventListener("click",function(){showView("set");});
  $("mfHead").addEventListener("click",toggleMf);
- $("mPrev").addEventListener("click",function(){calM--;if(calM<0){calM=11;calY--;}renderCal();});
- $("mNext").addEventListener("click",function(){calM++;if(calM>11){calM=0;calY++;}renderCal();});
+ $("fcHead").addEventListener("click",toggleFc);
+ $("mPrev").addEventListener("click",function(){selDay=null;calM--;if(calM<0){calM=11;calY--;}renderCal();});
+ $("mNext").addEventListener("click",function(){selDay=null;calM++;if(calM>11){calM=0;calY++;}renderCal();});
  $("gPrev").addEventListener("click",function(){gM--;if(gM<0){gM=11;gY--;}renderGraph();});
  $("gNext").addEventListener("click",function(){gM++;if(gM>11){gM=0;gY++;}renderGraph();});
  $("gSegOut").addEventListener("click",function(){gType="out";renderGraph();});
