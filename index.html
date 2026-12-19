@@ -4,46 +4,48 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>家計簿 v0.1.3</title>
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#080a14">
+<title>家計簿 v0.1.5</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
-:root{--blue:#2f4bd0;--blue-d:#2440b4;--ink:#222;--mut:#888;--line:#e3e3e3;--bg:#f4f4f6;--red:#d33;--inblue:#2f7fd0}
+:root{--blue:#4663d8;--blue-d:#3850b8;--ink:#e9ebf2;--mut:#9aa3b5;--line:#2b3040;--bg:#0b0d13;--red:#ff6b6b;--inblue:#5ea8e8;--card:#171b26}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink);max-width:480px;margin:0 auto;padding-bottom:86px}
-header{background:var(--blue);color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:20}
+header{background:#080a14;color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:20}
+header .hIcon{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:9px}
 header .ttl{font-size:19px;font-weight:700;text-align:center}
 header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .view{display:none}
 .view.on{display:block}
-.card{background:#fff;border-radius:12px;margin:10px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card{background:var(--card);border-radius:12px;margin:10px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 /* 入力 */
-.seg{display:flex;background:#e8eaf6;border-radius:999px;padding:4px;margin:4px 0 10px}
-.seg button{flex:1;border:0;background:transparent;padding:10px 0;font-size:16px;border-radius:999px;color:#777;font-weight:600}
-.seg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.seg{display:flex;background:#232838;border-radius:999px;padding:4px;margin:4px 0 10px}
+.seg button{flex:1;border:0;background:transparent;padding:10px 0;font-size:16px;border-radius:999px;color:#9aa3b5;font-weight:600}
+.seg button.on{background:#2e3550;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .amtDisp{font-size:38px;font-weight:700;text-align:right;padding:8px 6px 2px;letter-spacing:.5px}
 .amtDisp small{font-size:15px;color:var(--mut);font-weight:400}
 .amtNote{font-size:12px;color:var(--mut);text-align:right;padding:0 6px 6px;min-height:16px}
 .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 4px}
-.pad button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:13px 0;font-size:19px;font-weight:600;color:var(--ink)}
-.pad button:active{background:#eef1ff}
+.pad button{border:1px solid var(--line);background:#1d2231;border-radius:10px;padding:13px 0;font-size:19px;font-weight:600;color:var(--ink)}
+.pad button:active{background:#262c40}
 .pad button.util{color:var(--blue);font-size:16px}
 .wheelWrap{position:relative;margin:8px 0}
 .wheel{height:132px;overflow-y:auto;scroll-snap-type:y mandatory;border-top:1px solid var(--line);border-bottom:1px solid var(--line);scrollbar-width:none}
 .wheel::-webkit-scrollbar{display:none}
 .wheelPad{height:44px}
-.wheelItem{height:44px;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;font-size:18px;color:#aaa}
+.wheelItem{height:44px;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;font-size:18px;color:#5c6478}
 .wheelItem.sel{color:var(--ink);font-weight:700;font-size:20px}
-.wheelBand{position:absolute;left:0;right:0;top:44px;height:44px;background:rgba(47,75,208,.07);pointer-events:none;border-radius:6px}
+.wheelBand{position:absolute;left:0;right:0;top:44px;height:44px;background:rgba(120,150,255,.12);pointer-events:none;border-radius:6px}
 .fRow{display:flex;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line)}
-.fRow label{width:64px;font-size:14px;color:#555;flex:none}
+.fRow label{width:64px;font-size:14px;color:#aab4c8;flex:none}
 .fRow input[type=text],.fRow input[type=date],.fRow input[type=number],.fRow select{flex:1;border:0;font-size:16px;padding:6px 2px;background:transparent;color:var(--ink);min-width:0}
 .saveBtn{display:block;width:100%;border:0;background:var(--blue);color:#fff;font-size:18px;font-weight:700;border-radius:999px;padding:15px 0;margin:14px 0 4px}
 .saveBtn:active{background:var(--blue-d)}
-.delBtn{display:block;width:100%;border:1px solid #e5b4b4;background:#fff;color:var(--red);font-size:15px;border-radius:999px;padding:11px 0;margin:8px 0 0}
-.cancelBtn{display:block;width:100%;border:1px solid var(--line);background:#fff;color:#555;font-size:15px;border-radius:999px;padding:11px 0;margin:8px 0 0}
+.delBtn{display:block;width:100%;border:1px solid #6e3a3a;background:#1d2231;color:var(--red);font-size:15px;border-radius:999px;padding:11px 0;margin:8px 0 0}
+.cancelBtn{display:block;width:100%;border:1px solid var(--line);background:#1d2231;color:#aab4c8;font-size:15px;border-radius:999px;padding:11px 0;margin:8px 0 0}
 /* カレンダー */
 .fcCard{background:linear-gradient(135deg,#2f4bd0,#4a68e0);color:#fff;border-radius:12px;margin:10px;padding:14px}
 .fcCard .fcT{font-size:13px;opacity:.9}
@@ -57,51 +59,51 @@ header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .mNav button{border:0;background:transparent;font-size:22px;color:var(--blue);padding:4px 12px}
 .mNav .mTtl{font-size:18px;font-weight:700}
 table.cal{width:100%;border-collapse:collapse;table-layout:fixed}
-table.cal th{font-size:12px;color:#777;padding:4px 0;font-weight:600}
-table.cal th.sun{color:#d33}table.cal th.sat{color:#2f7fd0}
-table.cal td{border:1px solid #eee;height:56px;vertical-align:top;padding:3px 4px;font-size:13px;background:#fff}
-table.cal td.outM{color:#ccc;background:#fafafa}
-table.cal td.today{background:#eef2ff;outline:2px solid var(--blue);outline-offset:-2px}
+table.cal th{font-size:12px;color:#8a93a6;padding:4px 0;font-weight:600}
+table.cal th.sun{color:#ff7b7b}table.cal th.sat{color:#5ea8e8}
+table.cal td{border:1px solid #262b3a;height:56px;vertical-align:top;padding:3px 4px;font-size:13px;background:#141824}
+table.cal td.outM{color:#454c5e;background:#10131c}
+table.cal td.today{background:#1c2440;outline:2px solid var(--blue);outline-offset:-2px}
 table.cal td{cursor:pointer}
-table.cal td.sel{outline:2px solid var(--blue);outline-offset:-2px;background:#f4f7ff}
+table.cal td.sel{outline:2px solid var(--blue);outline-offset:-2px;background:#1c2440}
 .fcCard .fcHead{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
 .fcCard .fcHeadAmt{font-size:15px;font-weight:700;white-space:nowrap}
 .fcCard .fcChev{font-size:13px;opacity:.85}
-.backBtn{font-size:12px;color:var(--blue);background:#fff;border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;float:right}
+.backBtn{font-size:12px;color:#8fb0ff;background:#232838;margin-left:6px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;float:right}
 table.cal .dIn{color:var(--inblue);font-size:10px;text-align:right;display:block}
 table.cal .dOut{color:var(--red);font-size:10px;text-align:right;display:block}
 .sumRow{display:flex;border-top:2px solid var(--line);margin-top:8px}
 .sumRow div{flex:1;text-align:center;padding:8px 2px}
 .sumRow .sLab{font-size:11px;color:var(--mut)}
 .sumRow .sVal{font-size:16px;font-weight:700}
-.dayHead{font-size:13px;color:#666;background:#ececf0;padding:6px 12px;margin-top:10px}
-.eRow{display:flex;align-items:center;background:#fff;padding:11px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.dayHead{font-size:13px;color:#aab4c8;background:#1e2331;padding:6px 12px;margin-top:10px}
+.eRow{display:flex;align-items:center;background:#161a26;padding:11px 12px;border-bottom:1px solid var(--line);cursor:pointer}
 .eRow .eCat{font-size:16px}
 .eRow .eMemo{font-size:12px;color:var(--mut);margin-left:8px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eRow .eAmt{font-size:16px;font-weight:600}
 .eRow .eAmt.in{color:var(--inblue)}
-.eRow .fx{font-size:11px;color:#fff;background:#9aa7e8;border-radius:6px;padding:1px 5px;margin-left:6px;flex:none}
+.eRow .fx{font-size:11px;color:#fff;background:#5a6bb0;border-radius:6px;padding:1px 5px;margin-left:6px;flex:none}
 /* グラフ */
-.gRow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f0f0f0}
+.gRow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #232838}
 .gRow .gCat{width:96px;font-size:14px;flex:none;white-space:nowrap;overflow:hidden}
-.gRow .gBarW{flex:1;background:#f0f1f6;border-radius:5px;height:16px}
+.gRow .gBarW{flex:1;background:#232838;border-radius:5px;height:16px}
 .gRow .gBar{height:16px;background:var(--blue);border-radius:5px}
 .gRow .gBar.in{background:var(--inblue)}
 .gRow .gAmt{width:86px;text-align:right;font-size:13px;flex:none}
 /* 設定 */
-.sItem{display:flex;align-items:center;justify-content:space-between;background:#fff;padding:13px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.sItem{display:flex;align-items:center;justify-content:space-between;background:var(--card);padding:13px 14px;border-bottom:1px solid var(--line);font-size:15px}
 .sItem .sVal{color:var(--mut);font-size:14px}
-.sItem input[type=number]{width:110px;border:1px solid var(--line);border-radius:8px;padding:7px;font-size:15px;text-align:right}
-.sHead{font-size:13px;color:#777;padding:14px 14px 6px}
-.btn{display:block;width:calc(100% - 20px);margin:10px auto;border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px;font-size:15px;color:var(--ink)}
-.btn.danger{color:var(--red);border-color:#e5b4b4}
+.sItem input[type=number]{width:110px;border:1px solid var(--line);border-radius:8px;padding:7px;font-size:15px;text-align:right;background:#141824;color:var(--ink)}
+.sHead{font-size:13px;color:#8a93a6;padding:14px 14px 6px}
+.btn{display:block;width:calc(100% - 20px);margin:10px auto;border:1px solid var(--line);background:#1d2231;border-radius:10px;padding:12px;font-size:15px;color:var(--ink)}
+.btn.danger{color:var(--red);border-color:#6e3a3a}
 .btn.primary{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
 select,input[type=text],input[type=date],input[type=number]{font-family:inherit}
-textarea{width:calc(100% - 20px);margin:0 10px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;height:90px}
+textarea{width:calc(100% - 20px);margin:0 10px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;height:90px;background:#141824;color:var(--ink)}
 /* タブ */
-nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;width:calc(100% - 20px);max-width:460px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.18);display:flex;z-index:30;padding:6px}
-nav.tabs button{flex:1;border:0;background:transparent;padding:8px 0 6px;font-size:11px;color:#888;border-radius:999px;display:flex;flex-direction:column;align-items:center;gap:2px}
-nav.tabs button.on{background:#e8ecff;color:var(--blue);font-weight:700}
+nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;width:calc(100% - 20px);max-width:460px;background:rgba(18,21,32,.94);backdrop-filter:blur(8px);border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.5);display:flex;z-index:30;padding:6px}
+nav.tabs button{flex:1;border:0;background:transparent;padding:8px 0 6px;font-size:11px;color:#7c8699;border-radius:999px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button.on{background:#232c4d;color:#cdd8ff;font-weight:700}
 nav.tabs svg{width:21px;height:21px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:rgba(30,30,40,.92);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;z-index:50;pointer-events:none}
 .toast.show{opacity:1}
@@ -110,8 +112,9 @@ nav.tabs svg{width:21px;height:21px}
 </head>
 <body>
 <header>
+  <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.1.3（端末内保存・同期はv0.2）</div>
+  <div class="sub" id="hSub">家計簿 v0.1.5（端末内保存・同期はv0.2）</div>
 </header>
 
 <!-- 入力 -->
@@ -164,7 +167,7 @@ nav.tabs svg{width:21px;height:21px}
       <div class="fcRow" id="mfOtherRow" style="display:none"><span id="mfOther">その他の予定 ―</span><span></span></div>
     </div>
   </div>
-  <div class="card" style="padding:10px">
+  <div class="card" id="calCard" style="padding:10px">
     <div class="mNav">
       <button id="mPrev" type="button">‹</button>
       <div class="mTtl" id="mTitle">―</div>
@@ -180,6 +183,7 @@ nav.tabs svg{width:21px;height:21px}
       <div><div class="sLab">繰越金</div><div class="sVal" id="sumCarry">0</div></div>
       <div><div class="sLab">残高</div><div class="sVal" id="sumBal">0</div></div>
     </div>
+    <div class="small" style="text-align:right;padding-top:5px">収入・支出・残高は固定の予定込み（食費見込みは含みません）</div>
   </div>
   <div id="dayList"></div>
 </section>
@@ -250,7 +254,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.1.3は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.1.5は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
 </section>
 
 <nav class="tabs">
@@ -347,13 +351,15 @@ function fixedDatesIn(fx,fromStr,toStr){
 }
 function generateFixed(){
  var today=todayStr();var changed=false;
+ var have={};
+ S.entries.forEach(function(e){if(e.fixedId)have[e.fixedId+"|"+e.date]=true;});
  for(var i=0;i<S.fixed.length;i++){
    var fx=S.fixed[i];
    if(!S.fixedGen[fx.id])S.fixedGen[fx.id]={};
    var dates=fixedDatesIn(fx,fx.start||"0000-01-01",today);
    for(var j=0;j<dates.length;j++){
      var ds=dates[j];
-     if(!S.fixedGen[fx.id][ds]){
+     if(!S.fixedGen[fx.id][ds]&&!have[fx.id+"|"+ds]){
        var e={id:uid()+j,date:ds,type:fx.type,cat:fx.cat,amount:fx.amount,actual:fx.amount,memo:fx.memo||"",fixedId:fx.id};
        S.entries.push(e);S.fixedGen[fx.id][ds]=e.id;changed=true;
      }
@@ -371,27 +377,35 @@ function nextPaydayStr(fromStr){
 }
 function forecastTo(targetStr){
  var today=todayStr();
+ var pd0=parseD(targetStr);
+ var pmD=new Date(pd0.getFullYear(),pd0.getMonth()-1,1);
+ var prevPd=pmD.getFullYear()+"-"+pad2(pmD.getMonth()+1)+"-"+pad2(Math.min(S.settings.payday||15,daysInMonth(pmD.getFullYear(),pmD.getMonth())));
+ var baseDate=(prevPd>today)?addDays(prevPd,-1):today;
  var bal=balanceUpTo(today);
  var minBal=bal,minDate=today;
  var fixedNet=0,foodTotal=0,foodDays=0;
  var fixedIn=0,fixedOut=0,otherNet=0;
  var genMap={};
- S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=true;});
+ S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=e;});
  var cur=addDays(today,1);
  while(cur<targetStr){
    var dayNet=-(S.settings.foodPerDay||0);
-   foodTotal+=(S.settings.foodPerDay||0);foodDays++;
-   S.entries.forEach(function(e){if(e.date===cur){var es=(e.type==="in"?e.amount:-e.amount);dayNet+=es;if(!e.fixedId)otherNet+=es;}});
+   var inWin=cur>baseDate;
+   if(inWin){foodTotal+=(S.settings.foodPerDay||0);foodDays++;}
+   S.entries.forEach(function(e){if(e.date===cur){var es=(e.type==="in"?e.amount:-e.amount);dayNet+=es;if(!e.fixedId&&inWin)otherNet+=es;}});
    for(var i=0;i<S.fixed.length;i++){
      var fx=S.fixed[i];
-     if(genMap[fx.id+"|"+cur])continue;
-     if(fixedDatesIn(fx,cur,cur).length){var sg=(fx.type==="in"?fx.amount:-fx.amount);dayNet+=sg;fixedNet+=sg;if(fx.type==="in")fixedIn+=fx.amount;else fixedOut+=fx.amount;}
+     if(fixedDatesIn(fx,cur,cur).length){
+       var ent=genMap[fx.id+"|"+cur];
+       if(ent){if(inWin){if(ent.type==="in")fixedIn+=ent.amount;else fixedOut+=ent.amount;}}
+       else{var sg=(fx.type==="in"?fx.amount:-fx.amount);dayNet+=sg;if(inWin){fixedNet+=sg;if(fx.type==="in")fixedIn+=fx.amount;else fixedOut+=fx.amount;}}
+     }
    }
    bal+=dayNet;
    if(bal<minBal){minBal=bal;minDate=cur;}
    cur=addDays(cur,1);
  }
- return {payday:targetStr,now:bal,final:bal,min:minBal,minDate:minDate,fixedNet:fixedNet,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:otherNet,foodTotal:foodTotal,foodDays:foodDays};
+ return {payday:targetStr,now:balanceUpTo(today),baseDate:baseDate,baseBal:(baseDate===today?balanceUpTo(today):projectedBalanceTo(baseDate)),final:bal,min:minBal,minDate:minDate,fixedNet:fixedNet,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:otherNet,foodTotal:foodTotal,foodDays:foodDays};
 }
 function paydayForMonth(y,m){
  var pd=S.settings.payday||15;
@@ -419,6 +433,24 @@ function projectedBalanceTo(dateStr){
  }
  return bal;
 }
+function projectedBalanceNF(dateStr){
+ var today=todayStr();
+ if(dateStr<=today)return balanceUpTo(dateStr);
+ var bal=balanceUpTo(today);
+ var genMap={};
+ S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=true;});
+ var cur=addDays(today,1);
+ while(cur<=dateStr){
+   S.entries.forEach(function(e){if(e.date===cur)bal+=(e.type==="in"?e.amount:-e.amount);});
+   for(var i=0;i<S.fixed.length;i++){
+     var fx=S.fixed[i];
+     if(genMap[fx.id+"|"+cur])continue;
+     if(fixedDatesIn(fx,cur,cur).length)bal+=(fx.type==="in"?fx.amount:-fx.amount);
+   }
+   cur=addDays(cur,1);
+ }
+ return bal;
+}
 function monthForecast(y,m){
  var dim=daysInMonth(y,m);
  var today=todayStr();
@@ -426,7 +458,7 @@ function monthForecast(y,m){
  var startBal=bal,minBal=null,minDate=y+"-"+pad2(m+1)+"-01";
  var fixedIn=0,fixedOut=0,otherNet=0,foodTotal=0,foodDays=0;
  var genMap={};
- S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=true;});
+ S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=e;});
  for(var d=1;d<=dim;d++){
    var ds=y+"-"+pad2(m+1)+"-"+pad2(d);
    var net=0;
@@ -435,8 +467,10 @@ function monthForecast(y,m){
      var fx=S.fixed[i];
      if(fixedDatesIn(fx,ds,ds).length){
        var sgn=(fx.type==="in"?fx.amount:-fx.amount);
-       if(fx.type==="in")fixedIn+=fx.amount;else fixedOut+=fx.amount;
-       if(!genMap[fx.id+"|"+ds])net+=sgn;
+       var entM=genMap[fx.id+"|"+ds];
+       if(entM){if(entM.type==="in")fixedIn+=entM.amount;else fixedOut+=entM.amount;}
+       else if(fx.type==="in")fixedIn+=fx.amount;else fixedOut+=fx.amount;
+       if(!entM)net+=sgn;
      }
    }
    if(ds>today){net-=(S.settings.foodPerDay||0);foodTotal+=(S.settings.foodPerDay||0);foodDays++;}
@@ -477,6 +511,7 @@ var toastTimer=null;
 function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove("show");},1600);}
 var curView="input";
 function showView(v){
+ if(v!=="input")returnToDay=null;
  curView=v;
  var views={input:"viewInput",cal:"viewCal",graph:"viewGraph",set:"viewSet"};
  var tabs={input:"tabInput",cal:"tabCal",graph:"tabGraph",set:"tabSet"};
@@ -489,6 +524,13 @@ function showView(v){
 }
 /* ===== 入力 ===== */
 var inType="out",amtStr="",selCatIdx=0,editingId=null;
+var returnToDay=null;
+function addForDay(ds){
+ exitEdit();
+ $("inDate").value=ds;
+ returnToDay=ds;
+ showView("input");
+}
 function cats(){return inType==="out"?S.catsOut:S.catsIn;}
 function curCat(){var c=cats();return c[Math.min(selCatIdx,c.length-1)];}
 function setType(t){
@@ -571,10 +613,17 @@ function saveEntry(){
  }
  S.entries.push({id:uid(),date:date,type:inType,cat:cat,amount:rec,actual:v,memo:$("inMemo").value});
  saveState();toast("保存しました");
+ if(returnToDay){
+   var rd=returnToDay;returnToDay=null;
+   selDay=rd;var rdd=parseD(rd);calY=rdd.getFullYear();calM=rdd.getMonth();
+   amtStr="";$("inMemo").value="";updAmt();
+   showView("cal");return;
+ }
  amtStr="";$("inMemo").value="";updAmt();
 }
 function exitEdit(){
  editingId=null;
+ $("inDate").disabled=false;
  $("btnSave").textContent="保存";
  $("btnDelete").style.display="none";
  $("btnCancelEdit").style.display="none";
@@ -588,6 +637,7 @@ function editEntry(id){
  amtStr=String(e.actual!=null?e.actual:e.amount);
  $("inMemo").value=e.memo||"";
  $("inDate").value=e.date;
+ $("inDate").disabled=!!e.fixedId;
  var idx=cats().indexOf(e.cat);if(idx<0)idx=0;
  setWheel(idx,false);
  $("btnSave").textContent="更新する";
@@ -597,6 +647,12 @@ function editEntry(id){
 }
 function deleteEntry(){
  if(!editingId)return;
+ var ed=null;for(var i=0;i<S.entries.length;i++){if(S.entries[i].id===editingId)ed=S.entries[i];}
+ if(ed&&ed.fixedId){
+   if(!confirm("この日の分だけを取り消しますか？（固定費・定期収入の設定自体は残ります）"))return;
+   ed.amount=0;ed.actual=0;ed.cancelled=true;
+   saveState();toast("この日の分を取り消しました");exitEdit();showView("cal");return;
+ }
  if(!confirm("この記録を削除しますか？"))return;
  S.entries=S.entries.filter(function(e){return e.id!==editingId;});
  for(var k in S.fixedGen){for(var d in S.fixedGen[k]){if(S.fixedGen[k][d]===editingId)delete S.fixedGen[k][d];}}
@@ -608,9 +664,11 @@ function renderForecast(){
  var f=forecastTo(paydayForMonth(calY,calM));
  var pd=parseD(f.payday);
  var isNext=(f.payday===nextPaydayStr(todayStr()));
- $("fcTitle").textContent=isNext?("次の給料日（"+(pd.getMonth()+1)+"月"+pd.getDate()+"日）時点の残額予測"):((pd.getMonth()+1)+"月の給料日（"+pd.getDate()+"日）時点の残額予測");
+ var pv=parseD(addDays(f.payday,-1));
+ $("fcTitle").textContent=isNext?("次の給料日の前日（"+(pv.getMonth()+1)+"月"+pv.getDate()+"日）時点の残額予測"):((pd.getMonth()+1)+"月の給料日の前日（"+pv.getDate()+"日）時点の残額予測");
  $("fcMain").textContent=fmt(f.final)+" 円";
- $("fcNow").textContent="現在残高 "+fmt(f.now)+" 円";
+ if(f.baseDate===todayStr()){$("fcNow").textContent="現在残高 "+fmt(f.baseBal)+" 円";}
+ else{var bd=parseD(f.baseDate);$("fcNow").textContent=(bd.getMonth()+1)+"月"+bd.getDate()+"日時点の残高 "+fmt(f.baseBal)+" 円";}
  var md=parseD(f.minDate);
  $("fcMin").textContent="最低残高 "+fmt(f.min)+" 円（"+(md.getMonth()+1)+"/"+md.getDate()+"）";
  $("fcIn").textContent="定期収入 +"+fmt(f.fixedIn)+" 円";
@@ -667,13 +725,21 @@ function renderCal(){
  var tds=$("calBody").querySelectorAll("td[data-date]");
  for(var t=0;t<tds.length;t++){tds[t].addEventListener("click",function(){selectDay(this.getAttribute("data-date"));});}
  var mIn=0,mOut=0;var prefix=y+"-"+pad2(m+1)+"-";
- S.entries.forEach(function(e){if(e.date.indexOf(prefix)===0){if(e.type==="in")mIn+=e.amount;else mOut+=e.amount;}});
+ S.entries.forEach(function(e){if(e.cancelled)return;if(e.date.indexOf(prefix)===0){if(e.type==="in")mIn+=e.amount;else mOut+=e.amount;}});
+ for(var sd=1;sd<=dim;sd++){
+   var sds=prefix+pad2(sd);
+   for(var si=0;si<S.fixed.length;si++){
+     var sfx=S.fixed[si];
+     if(genMapC[sfx.id+"|"+sds])continue;
+     if(fixedDatesIn(sfx,sds,sds).length){if(sfx.type==="in")mIn+=sfx.amount;else mOut+=sfx.amount;}
+   }
+ }
  $("sumIn").textContent=fmt(mIn);
  $("sumOut").textContent=fmt(mOut);
  $("sumNet").textContent=fmt(mIn-mOut);
- var carry=balanceUpTo(addDays(prefix+"01",-1));
+ var carry=projectedBalanceNF(addDays(prefix+"01",-1));
  $("sumCarry").textContent=fmt(carry);
- $("sumBal").textContent=fmt(balanceUpTo(y+"-"+pad2(m+1)+"-"+pad2(dim)));
+ $("sumBal").textContent=fmt(projectedBalanceNF(y+"-"+pad2(m+1)+"-"+pad2(dim)));
  /* 日別リスト */
  if(selDay){renderDayDetail(selDay);}else{renderDayList();}
 }
@@ -682,7 +748,7 @@ function selectDay(ds){selDay=(selDay===ds?null:ds);renderCal();}
 function renderDayList(){
  var prefix=calY+"-"+pad2(calM+1)+"-";
  var byDate={};
- S.entries.forEach(function(e){if(e.date.indexOf(prefix)===0){(byDate[e.date]=byDate[e.date]||[]).push(e);}});
+ S.entries.forEach(function(e){if(e.cancelled)return;if(e.date.indexOf(prefix)===0){(byDate[e.date]=byDate[e.date]||[]).push(e);}});
  var dates=Object.keys(byDate).sort().reverse();
  var lh="";
  dates.forEach(function(ds){
@@ -703,21 +769,24 @@ function renderDayList(){
 function renderDayDetail(ds){
  var dd=parseD(ds);var dow="日月火水木金土"[dd.getDay()];
  var items=[];
- S.entries.forEach(function(e){if(e.date===ds)items.push({cat:e.cat,memo:e.memo||"",amount:e.amount,type:e.type,eid:e.id,fx:!!e.fixedId,plan:false});});
+ S.entries.forEach(function(e){if(e.date===ds)items.push({cat:e.cat,memo:e.memo||"",amount:e.amount,type:e.type,eid:e.id,fx:!!e.fixedId,fxId:e.fixedId||null,plan:false,cancelled:!!e.cancelled});});
  var genMapD={};
  S.entries.forEach(function(e){if(e.fixedId)genMapD[e.fixedId+"|"+e.date]=true;});
  S.fixed.forEach(function(fx){
    if(genMapD[fx.id+"|"+ds])return;
-   if(fixedDatesIn(fx,ds,ds).length)items.push({cat:fx.cat,memo:fx.memo||"",amount:fx.amount,type:fx.type,eid:null,fx:true,plan:true});
+   if(fixedDatesIn(fx,ds,ds).length)items.push({cat:fx.cat,memo:fx.memo||"",amount:fx.amount,type:fx.type,eid:null,fx:true,fxId:fx.id,plan:true,cancelled:false});
  });
  var ti=0,to=0;
  items.forEach(function(it){if(it.type==="in")ti+=it.amount;else to+=it.amount;});
- var h="<div class=\"dayHead\">"+(dd.getMonth()+1)+"月"+dd.getDate()+"日（"+dow+"）の明細 <button type=\"button\" class=\"backBtn\" id=\"dayBack\">一覧に戻る</button></div>";
+ var h="<div class=\"dayHead\">"+(dd.getMonth()+1)+"月"+dd.getDate()+"日（"+dow+"）の明細 <button type=\"button\" class=\"backBtn\" id=\"dayBack\">一覧に戻る</button><button type=\"button\" class=\"backBtn\" id=\"dayAdd\">＋入力</button></div>";
  if(!items.length)h+="<div class=\"small\" style=\"padding:14px\">この日の記録・予定はありません。</div>";
  items.forEach(function(it){
-   h+="<div class=\"eRow\""+(it.eid?" data-eid=\""+it.eid+"\"":"")+">"
+   var attrs="";
+   if(it.plan||it.cancelled)attrs=" data-fx=\""+it.fxId+"\" data-date=\""+ds+"\"";
+   else if(it.eid)attrs=" data-eid=\""+it.eid+"\"";
+   h+="<div class=\"eRow\""+attrs+(it.cancelled?" style=\"opacity:.55\"":"")+">"
      +"<span class=\"eCat\">"+it.cat+"</span>"
-     +(it.fx?"<span class=\"fx\">"+(it.plan?"予定":"固定")+"</span>":"")
+     +(it.cancelled?"<span class=\"fx\">取消</span>":(it.fx?"<span class=\"fx\">"+(it.plan?"予定":"固定")+"</span>":""))
      +"<span class=\"eMemo\">"+it.memo+"</span>"
      +"<span class=\"eAmt"+(it.type==="in"?" in":"")+"\">"+(it.type==="in"?"+":"")+fmt(it.amount)+"円</span></div>";
  });
@@ -725,8 +794,47 @@ function renderDayDetail(ds){
  $("dayList").innerHTML=h;
  var bb=$("dayBack");
  if(bb)bb.addEventListener("click",function(){selDay=null;renderCal();});
+ var da=$("dayAdd");
+ if(da)da.addEventListener("click",function(){addForDay(ds);});
  var rows=$("dayList").querySelectorAll(".eRow[data-eid]");
  for(var r=0;r<rows.length;r++){rows[r].addEventListener("click",function(){editEntry(this.getAttribute("data-eid"));});}
+ var prs=$("dayList").querySelectorAll(".eRow[data-fx]");
+ for(var p=0;p<prs.length;p++){prs[p].addEventListener("click",function(){openPlanEditor(this.getAttribute("data-fx"),this.getAttribute("data-date"));});}
+}
+function openPlanEditor(fxId,ds){
+ var fx=null;
+ for(var i=0;i<S.fixed.length;i++){if(S.fixed[i].id===fxId)fx=S.fixed[i];}
+ if(!fx)return;
+ var ex=null;
+ for(var j=0;j<S.entries.length;j++){if(S.entries[j].fixedId===fxId&&S.entries[j].date===ds)ex=S.entries[j];}
+ if(ex&&ex.cancelled){
+   if(confirm("この予定は取り消し済みです。復活させますか？")){
+     S.entries=S.entries.filter(function(e){return e.id!==ex.id;});
+     saveState();renderCal();
+   }
+   return;
+ }
+ if(ex){editEntry(ex.id);return;}
+ var e={id:uid(),date:ds,type:fx.type,cat:fx.cat,amount:fx.amount,actual:fx.amount,memo:fx.memo||"",fixedId:fx.id};
+ S.entries.push(e);saveState();
+ editEntry(e.id);
+}
+/* ===== スワイプ ===== */
+function moveMonth(delta){
+ selDay=null;
+ calM+=delta;
+ if(calM<0){calM=11;calY--;}
+ if(calM>11){calM=0;calY++;}
+ renderCal();
+}
+function swipeBind(el,fn){
+ var sx=null,sy=null;
+ el.addEventListener("touchstart",function(e){var t=e.changedTouches[0];sx=t.clientX;sy=t.clientY;},{passive:true});
+ el.addEventListener("touchend",function(e){
+   if(sx===null)return;
+   var t=e.changedTouches[0];var dx=t.clientX-sx,dy=t.clientY-sy;sx=null;
+   if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)fn(dx<0?1:-1);
+ });
 }
 /* ===== グラフ ===== */
 var gY,gM,gType="out";
@@ -873,8 +981,15 @@ function init(){
  $("tabSet").addEventListener("click",function(){showView("set");});
  $("mfHead").addEventListener("click",toggleMf);
  $("fcHead").addEventListener("click",toggleFc);
- $("mPrev").addEventListener("click",function(){selDay=null;calM--;if(calM<0){calM=11;calY--;}renderCal();});
- $("mNext").addEventListener("click",function(){selDay=null;calM++;if(calM>11){calM=0;calY++;}renderCal();});
+ $("mPrev").addEventListener("click",function(){moveMonth(-1);});
+ $("mNext").addEventListener("click",function(){moveMonth(1);});
+ swipeBind($("calCard"),function(dir){moveMonth(dir);});
+ swipeBind($("dayList"),function(dir){
+   if(!selDay)return;
+   var nd=addDays(selDay,dir);
+   selDay=nd;var sdd=parseD(nd);calY=sdd.getFullYear();calM=sdd.getMonth();
+   renderCal();
+ });
  $("gPrev").addEventListener("click",function(){gM--;if(gM<0){gM=11;gY--;}renderGraph();});
  $("gNext").addEventListener("click",function(){gM++;if(gM>11){gM=0;gY++;}renderGraph();});
  $("gSegOut").addEventListener("click",function(){gType="out";renderGraph();});
