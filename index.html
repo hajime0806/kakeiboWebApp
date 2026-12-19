@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.1.17</title>
+<title>家計簿 v0.2.0</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -125,7 +125,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.1.17（端末内保存・同期はv0.2）</div>
+  <div class="sub" id="hSub">家計簿 v0.2.0（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -260,12 +260,22 @@ nav.tabs svg{width:21px;height:21px}
     <button class="btn" id="btnAddCatIn" type="button">収入カテゴリーを追加</button>
   </div>
 
+  <div class="sHead">スプレッドシート同期</div>
+  <div class="card">
+    <div class="fRow"><label>同期URL</label><input type="text" id="syncUrl" placeholder="GASのウェブアプリURL"></div>
+    <div class="fRow"><label>合言葉</label><input type="text" id="syncToken" placeholder="GASと同じ合言葉"></div>
+    <div class="fRow"><label>自動</label><input type="checkbox" id="syncAuto" style="width:22px;height:22px"></div>
+    <div class="small" id="syncStatus">未設定です</div>
+    <button class="btn" id="btnSyncNow" type="button">今すぐバックアップ</button>
+    <button class="btn" id="btnSyncRestore" type="button">クラウドから復元</button>
+  </div>
+
   <div class="sHead">データ</div>
   <button class="btn" id="btnExport" type="button">バックアップを書き出す（JSON）</button>
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.1.17は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.2.0：端末内保存＋スプレッドシート自動バックアップ対応。</div>
 </section>
 
 <nav class="tabs">
@@ -312,7 +322,7 @@ function loadState(){
  try{var raw=localStorage.getItem(LS_KEY);if(raw){S=JSON.parse(raw);return;}}catch(e){}
  S=defaultState();saveState();
 }
-function saveState(){try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){}}
+function saveState(){try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} try{scheduleSync();}catch(e){}}
 function balanceUpTo(dateStr){
  var b=S.settings.openingBalance||0;
  for(var i=0;i<S.entries.length;i++){var e=S.entries[i];if(e.date<=dateStr){b+=(e.type==="in"?e.amount:-e.amount);}}
@@ -1059,6 +1069,10 @@ function renderSettings(){
  $("setOpening").value=S.settings.openingBalance||0;
  $("setPayday").value=S.settings.payday||15;
  $("setFood").value=S.settings.foodPerDay||0;
+ $("syncUrl").value=S.settings.syncUrl||"";
+ $("syncToken").value=S.settings.syncToken||"";
+ $("syncAuto").checked=S.settings.syncAuto!==false;
+ renderSyncStatus();
  /* 固定費リスト */
  var h="";
  S.fixed.forEach(function(fx){
@@ -1145,6 +1159,58 @@ function saveFixed(){
  }
  saveState();generateFixed();exitFixedEdit();renderSettings();
 }
+/* ===== スプレッドシート同期 ===== */
+var SYNC_META_KEY="kakeiboV01meta";
+var syncTimer=null;
+var SYNC_DELAY=8000;
+function syncMeta(){try{return JSON.parse(localStorage.getItem(SYNC_META_KEY)||"{}");}catch(e){return{};}}
+function saveSyncMeta(m){try{localStorage.setItem(SYNC_META_KEY,JSON.stringify(m));}catch(e){}}
+function stateHash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0;}return String(h);}
+function syncConfigured(){return !!(S.settings.syncUrl&&S.settings.syncToken);}
+function renderSyncStatus(){
+ var el=$("syncStatus");if(!el)return;
+ if(!syncConfigured()){el.textContent="未設定です（URLと合言葉を入れると自動バックアップが始まります）";return;}
+ var m=syncMeta();
+ var t=m.lastBackupAt?("最終バックアップ "+m.lastBackupAt.replace("T"," ").slice(0,16)):("まだバックアップしていません");
+ el.textContent=t+(m.lastStatus?(" / "+m.lastStatus):"");
+}
+function scheduleSync(){
+ if(!syncConfigured()||S.settings.syncAuto===false)return;
+ if(syncTimer)clearTimeout(syncTimer);
+ syncTimer=setTimeout(function(){maybeSyncBackup(false);},SYNC_DELAY);
+}
+function maybeSyncBackup(manual){
+ if(!syncConfigured()){if(manual)toast("同期URLと合言葉を設定してください");return Promise.resolve(false);}
+ var m=syncMeta();
+ if(!manual&&m.lastHash===stateHash(JSON.stringify(S)))return Promise.resolve(false);
+ return syncBackup(manual);
+}
+function syncBackup(manual){
+ var raw=JSON.stringify(S);
+ return fetch(S.settings.syncUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:S.settings.syncToken,action:"backup",at:new Date().toISOString(),state:S})})
+ .then(function(r){return r.json();})
+ .then(function(j){
+   if(j&&j.ok){var m=syncMeta();m.lastBackupAt=new Date().toISOString();m.lastHash=stateHash(raw);m.lastStatus="成功";saveSyncMeta(m);renderSyncStatus();if(manual)toast("バックアップしました");return true;}
+   throw new Error((j&&j.error)||"ng");
+ })
+ .catch(function(){var m=syncMeta();m.lastStatus="失敗";saveSyncMeta(m);renderSyncStatus();if(manual)toast("バックアップに失敗しました");return false;});
+}
+function syncRestore(){
+ if(!syncConfigured()){toast("同期URLと合言葉を設定してください");return;}
+ var url=S.settings.syncUrl+(S.settings.syncUrl.indexOf("?")>=0?"&":"?")+"action=latest&token="+encodeURIComponent(S.settings.syncToken);
+ fetch(url).then(function(r){return r.json();}).then(function(j){
+   if(!j||!j.ok){toast("復元データの取得に失敗しました");return;}
+   if(!j.state){toast("クラウドにバックアップがありません");return;}
+   if(!confirm("クラウドのバックアップ（"+(j.at||"")+"）で復元します。今の端末のデータは置き換わります。よろしいですか？"))return;
+   var keepUrl=S.settings.syncUrl,keepToken=S.settings.syncToken,keepAuto=S.settings.syncAuto;
+   S=j.state;
+   if(!S.settings)S.settings={};
+   S.settings.syncUrl=keepUrl;S.settings.syncToken=keepToken;S.settings.syncAuto=keepAuto;
+   saveState();
+   location.reload();
+ }).catch(function(){toast("復元データの取得に失敗しました");});
+}
+
 /* ===== 初期化 ===== */
 function init(){
  loadState();generateFixed();
@@ -1201,6 +1267,12 @@ function init(){
    if(S.catsIn.indexOf(v)<0)S.catsIn.push(v);
    $("newCatIn").value="";saveState();renderSettings();fillFxCats();buildWheel(selCatIdx);toast("追加しました");
  });
+ $("syncUrl").addEventListener("change",function(){S.settings.syncUrl=this.value.trim();saveState();renderSyncStatus();});
+ $("syncToken").addEventListener("change",function(){S.settings.syncToken=this.value.trim();saveState();renderSyncStatus();});
+ $("syncAuto").addEventListener("change",function(){S.settings.syncAuto=this.checked;saveState();renderSyncStatus();});
+ $("btnSyncNow").addEventListener("click",function(){syncBackup(true);});
+ $("btnSyncRestore").addEventListener("click",function(){syncRestore();});
+ setTimeout(function(){maybeSyncBackup(false);},2500);
  $("btnExport").addEventListener("click",function(){
    var s=JSON.stringify(S);
    $("ioBox").value=s;
