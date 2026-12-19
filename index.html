@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.1.13</title>
+<title>家計簿 v0.1.14</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -82,6 +82,8 @@ table.cal .dOut{color:var(--red);font-size:10px;text-align:right;display:block}
 .sumRow .sLab{font-size:11px;color:var(--mut)}
 .sumRow .sVal{font-size:16px;font-weight:700}
 .dayHead{font-size:13px;color:#aab4c8;background:#1e2331;padding:6px 12px;margin-top:10px}
+.dayHead .roku{font-size:13px;color:#8b93a7;margin-left:2px}
+.dayHead .roku.daian{color:#ff8585}
 .eRow{display:flex;align-items:center;background:#161a26;padding:11px 12px;border-bottom:1px solid var(--line);cursor:pointer}
 .eRow .eCat{font-size:16px}
 .eRow .eMemo{font-size:12px;color:var(--mut);margin-left:8px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -119,7 +121,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.1.13（端末内保存・同期はv0.2）</div>
+  <div class="sub" id="hSub">家計簿 v0.1.14（端末内保存・同期はv0.2）</div>
 </header>
 
 <!-- 入力 -->
@@ -259,7 +261,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.1.13は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.1.14は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
 </section>
 
 <nav class="tabs">
@@ -783,7 +785,7 @@ function renderDayList(){
  var lh="";
  dates.forEach(function(ds){
    var dd=parseD(ds);var dow="日月火水木金土"[dd.getDay()];
-   lh+="<div class=\"dayHead\">"+(dd.getMonth()+1)+"月"+dd.getDate()+"日（"+dow+"）</div>";
+   lh+="<div class=\"dayHead\">"+(dd.getMonth()+1)+"月"+dd.getDate()+"日（"+dow+"）"+rokuSpan(ds)+"</div>";
    byDate[ds].forEach(function(e){
      lh+="<div class=\"eRow\" data-eid=\""+e.id+"\">"
        +"<span class=\"eCat\">"+e.cat+"</span>"
@@ -808,7 +810,7 @@ function renderDayDetail(ds){
  });
  var ti=0,to=0;
  items.forEach(function(it){if(it.type==="in")ti+=it.amount;else to+=it.amount;});
- var h="<div class=\"dayHead\">"+(dd.getMonth()+1)+"月"+dd.getDate()+"日（"+dow+"）の明細 <button type=\"button\" class=\"backBtn\" id=\"dayBack\">一覧に戻る</button><button type=\"button\" class=\"backBtn\" id=\"dayAdd\">＋入力</button></div>";
+ var h="<div class=\"dayHead\">"+(dd.getMonth()+1)+"月"+dd.getDate()+"日（"+dow+"）"+rokuSpan(ds)+" <button type=\"button\" class=\"backBtn\" id=\"dayBack\">一覧に戻る</button><button type=\"button\" class=\"backBtn\" id=\"dayAdd\">＋入力</button></div>";
  if(!items.length)h+="<div class=\"small\" style=\"padding:14px\">この日の記録・予定はありません。</div>";
  items.forEach(function(it){
    var attrs="";
@@ -870,6 +872,58 @@ function swipeBind(el,fn){
    var t=e.changedTouches[0];var dx=t.clientX-sx,dy=t.clientY-sy;sx=null;
    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)fn(dx<0?1:-1);
  });
+}
+/* ===== 六曜（旧暦変換テーブルは solarlunar 由来、1900-2100） ===== */
+var LUNAR_INFO=[0x04bd8,0x04ae0,0x0a570,0x054d5,0x0d260,0x0d950,0x16554,0x056a0,0x09ad0,0x055d2,0x04ae0,0x0a5b6,0x0a4d0,0x0d250,0x1d255,0x0b540,0x0d6a0,0x0ada2,0x095b0,0x14977,0x04970,0x0a4b0,0x0b4b5,0x06a50,0x06d40,0x1ab54,0x02b60,0x09570,0x052f2,0x04970,0x06566,0x0d4a0,0x0ea50,0x06e95,0x05ad0,0x02b60,0x186e3,0x092e0,0x1c8d7,0x0c950,0x0d4a0,0x1d8a6,0x0b550,0x056a0,0x1a5b4,0x025d0,0x092d0,0x0d2b2,0x0a950,0x0b557,0x06ca0,0x0b550,0x15355,0x04da0,0x0a5b0,0x14573,0x052b0,0x0a9a8,0x0e950,0x06aa0,0x0aea6,0x0ab50,0x04b60,0x0aae4,0x0a570,0x05260,0x0f263,0x0d950,0x05b57,0x056a0,0x096d0,0x04dd5,0x04ad0,0x0a4d0,0x0d4d4,0x0d250,0x0d558,0x0b540,0x0b6a0,0x195a6,0x095b0,0x049b0,0x0a974,0x0a4b0,0x0b27a,0x06a50,0x06d40,0x0af46,0x0ab60,0x09570,0x04af5,0x04970,0x064b0,0x074a3,0x0ea50,0x06b58,0x05ac0,0x0ab60,0x096d5,0x092e0,0x0c960,0x0d954,0x0d4a0,0x0da50,0x07552,0x056a0,0x0abb7,0x025d0,0x092d0,0x0cab5,0x0a950,0x0b4a0,0x0baa4,0x0ad50,0x055d9,0x04ba0,0x0a5b0,0x15176,0x052b0,0x0a930,0x07954,0x06aa0,0x0ad50,0x05b52,0x04b60,0x0a6e6,0x0a4e0,0x0d260,0x0ea65,0x0d530,0x05aa0,0x076a3,0x096d0,0x04afb,0x04ad0,0x0a4d0,0x1d0b6,0x0d250,0x0d520,0x0dd45,0x0b5a0,0x056d0,0x055b2,0x049b0,0x0a577,0x0a4b0,0x0aa50,0x1b255,0x06d20,0x0ada0,0x14b63,0x09370,0x049f8,0x04970,0x064b0,0x168a6,0x0ea50,0x06b20,0x1a6c4,0x0aae0,0x092e0,0x0d2e3,0x0c960,0x0d557,0x0d4a0,0x0da50,0x05d55,0x056a0,0x0a6d0,0x055d4,0x052d0,0x0a9b8,0x0a950,0x0b4a0,0x0b6a6,0x0ad50,0x055a0,0x0aba4,0x0a5b0,0x052b0,0x0b273,0x06930,0x07337,0x06aa0,0x0ad50,0x14b55,0x04b60,0x0a570,0x054e4,0x0d160,0x0e968,0x0d520,0x0daa0,0x16aa6,0x056d0,0x04ae0,0x0a9d4,0x0a4d0,0x0d150,0x0f252,0x0d520];
+function lunarLeapMonth(y){return LUNAR_INFO[y-1900]&0xf;}
+function lunarLeapDays(y){if(lunarLeapMonth(y))return (LUNAR_INFO[y-1900]&0x10000)?30:29;return 0;}
+function lunarMonthDays(y,m){return (LUNAR_INFO[y-1900]&(0x10000>>m))?30:29;}
+function lunarYearDays(y){var sum=348;for(var i=0x8000;i>0x8;i>>=1){if(LUNAR_INFO[y-1900]&i)sum+=1;}return sum+lunarLeapDays(y);}
+function solar2lunar(y,m,d){
+ var offset=Math.round((Date.UTC(y,m-1,d)-Date.UTC(1900,0,31))/86400000);
+ var lYear=1900;
+ while(lYear<2100){var yd=lunarYearDays(lYear);if(offset<yd)break;offset-=yd;lYear++;}
+ var leap=lunarLeapMonth(lYear);
+ var seq=[];
+ for(var mm=1;mm<=12;mm++){
+   seq.push({m:mm,leap:false,days:lunarMonthDays(lYear,mm)});
+   if(mm===leap)seq.push({m:mm,leap:true,days:lunarLeapDays(lYear)});
+ }
+ for(var k=0;k<seq.length;k++){
+   if(offset<seq[k].days)return {lYear:lYear,lMonth:seq[k].m,lDay:offset+1,isLeap:seq[k].leap};
+   offset-=seq[k].days;
+ }
+ return {lYear:lYear,lMonth:12,lDay:29,isLeap:false};
+}
+var ROKUYO_NAMES=["大安","赤口","先勝","友引","先負","仏滅"];
+/* 朔テーブル（国立天文台 暦要項ベース、2024-12-01〜2027-12-27）: [朔の日, 旧暦月番号]。閏月は同番号 */
+var SAKU_TABLE=[["2024-12-01",11],["2024-12-31",12],["2025-01-29",1],["2025-02-28",2],["2025-03-29",3],["2025-04-28",4],["2025-05-27",5],["2025-06-25",6],["2025-07-25",6],["2025-08-23",7],["2025-09-22",8],["2025-10-21",9],["2025-11-20",10],["2025-12-20",11],["2026-01-19",12],["2026-02-17",1],["2026-03-19",2],["2026-04-17",3],["2026-05-17",4],["2026-06-15",5],["2026-07-14",6],["2026-08-13",7],["2026-09-11",8],["2026-10-11",9],["2026-11-09",10],["2026-12-09",11],["2027-01-08",12],["2027-02-07",1],["2027-03-08",2],["2027-04-07",3],["2027-05-06",4],["2027-06-05",5],["2027-07-04",6],["2027-08-02",7],["2027-09-01",8],["2027-09-30",9],["2027-10-29",10],["2027-11-28",11]];
+var rokuCache={};
+function rokuyoOf(ds){
+ if(rokuCache[ds])return rokuCache[ds];
+ var name=null;
+ if(ds>="2024-12-01"&&ds<="2027-12-27"){
+   var row=null;
+   for(var i=0;i<SAKU_TABLE.length;i++){
+     if(SAKU_TABLE[i][0]<=ds)row=SAKU_TABLE[i];else break;
+   }
+   if(row){
+     var p0=parseD(row[0]);var p1=parseD(ds);
+     var lDay=Math.round((Date.UTC(p1.getFullYear(),p1.getMonth(),p1.getDate())-Date.UTC(p0.getFullYear(),p0.getMonth(),p0.getDate()))/86400000)+1;
+     name=ROKUYO_NAMES[(row[1]+lDay)%6];
+   }
+ }
+ if(name===null){
+   var p=parseD(ds);
+   var L=solar2lunar(p.getFullYear(),p.getMonth()+1,p.getDate());
+   name=ROKUYO_NAMES[(L.lMonth+L.lDay)%6];
+ }
+ rokuCache[ds]=name;
+ return name;
+}
+function rokuSpan(ds){
+ var n=rokuyoOf(ds);
+ return ' <span class="roku'+(n==="大安"?" daian":"")+'">'+n+'</span>';
 }
 /* ===== 日付ジャンプ ===== */
 var jpY,jpM;
