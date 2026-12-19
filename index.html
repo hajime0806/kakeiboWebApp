@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.1.6</title>
+<title>家計簿 v0.1.7</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -115,7 +115,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.1.6（端末内保存・同期はv0.2）</div>
+  <div class="sub" id="hSub">家計簿 v0.1.7（端末内保存・同期はv0.2）</div>
 </header>
 
 <!-- 入力 -->
@@ -233,6 +233,8 @@ nav.tabs svg{width:21px;height:21px}
     <div class="fRow" id="fxRowMonthsN" style="display:none"><label>月の間隔</label><input type="number" id="fxMonthsN" min="2" max="12" value="2"></div>
     <div class="fRow" id="fxRowAnchor" style="display:none"><label>基準日</label><input type="date" id="fxAnchor"></div>
     <div class="fRow"><label>開始日</label><input type="date" id="fxStart"></div>
+    <div class="fRow"><label>終了日</label><input type="date" id="fxEnd"></div>
+    <div class="small" style="padding:0 2px 8px">終了日は空欄なら終わりなし。入れた場合はその日までで繰り返しが止まります。</div>
     <button class="saveBtn" id="btnAddFixed" type="button">固定費を追加</button>
     <button class="cancelBtn" id="btnCancelFixed" type="button" style="display:none">固定費の編集をやめる</button>
   </div>
@@ -255,7 +257,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.1.6は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.1.7は端末内保存のみです。スプレッドシート同期はv0.2で追加します。</div>
 </section>
 
 <nav class="tabs">
@@ -315,6 +317,7 @@ function fixedDatesIn(fx,fromStr,toStr){
  var out=[];if(fromStr>toStr)return out;
  var start=fx.start||"0000-01-01";
  var from=fromStr<start?start:fromStr;
+ if(fx.end){if(fromStr>fx.end)return out;if(toStr>fx.end)toStr=fx.end;}
  if(fx.kind==="monthly"){
    var d=parseD(from);var y=d.getFullYear(),m=d.getMonth();
    while(true){
@@ -868,10 +871,12 @@ function renderGraph(){
 /* ===== 設定 ===== */
 var editingFixedId=null;
 function patternText(fx){
- if(fx.kind==="monthly")return "毎月"+fx.day+"日";
- if(fx.kind==="months")return (fx.n||2)+"ヶ月ごと"+fx.day+"日";
- if(fx.kind==="weekly")return "毎週"+"日月火水木金土"[fx.dow]+"曜日";
- return fx.n+"週ごと"+"日月火水木金土"[fx.dow]+"曜日";
+ var base;
+ if(fx.kind==="monthly")base="毎月"+fx.day+"日";
+ else if(fx.kind==="months")base=(fx.n||2)+"ヶ月ごと"+fx.day+"日";
+ else if(fx.kind==="weekly")base="毎週"+"日月火水木金土"[fx.dow]+"曜日";
+ else base=fx.n+"週ごと"+"日月火水木金土"[fx.dow]+"曜日";
+ return base+(fx.end?"、"+fx.end+"まで":"");
 }
 function fillFxCats(){
  var t=$("fxType").value;var list=t==="out"?S.catsOut:S.catsIn;
@@ -935,6 +940,7 @@ function editFixed(id){
  if(fx.kind==="months"&&fx.n)$("fxMonthsN").value=fx.n;
  if(fx.anchor)$("fxAnchor").value=fx.anchor;
  $("fxStart").value=fx.start||"";
+ $("fxEnd").value=fx.end||"";
  $("btnAddFixed").textContent="固定費を更新";
  $("btnCancelFixed").style.display="block";
 }
@@ -942,7 +948,7 @@ function exitFixedEdit(){
  editingFixedId=null;
  $("btnAddFixed").textContent="固定費を追加";
  $("btnCancelFixed").style.display="none";
- $("fxAmt").value="";$("fxMemo").value="";
+ $("fxAmt").value="";$("fxMemo").value="";$("fxEnd").value="";
 }
 function delFixed(id){
  if(!confirm("この固定費を削除しますか？（既に記録された分は残ります）"))return;
@@ -953,6 +959,9 @@ function saveFixed(){
  var amt=parseInt($("fxAmt").value,10);
  if(!amt||amt<=0){toast("金額を入れてください");return;}
  var kind=$("fxKind").value;
+ var startV=$("fxStart").value||todayStr();
+ var endV=$("fxEnd").value||"";
+ if(endV&&endV<startV){toast("終了日は開始日以降にしてください");return;}
  var fx={
    id:editingFixedId||uid(),type:$("fxType").value,cat:$("fxCat").value,amount:amt,
    memo:$("fxMemo").value,kind:kind,
@@ -960,7 +969,8 @@ function saveFixed(){
    dow:(kind==="weekly"||kind==="everyN")?parseInt($("fxDow").value,10):undefined,
    n:kind==="everyN"?(parseInt($("fxN").value,10)||3):(kind==="months"?(parseInt($("fxMonthsN").value,10)||2):undefined),
    anchor:(kind==="everyN"||kind==="months")?($("fxAnchor").value||todayStr()):undefined,
-   start:$("fxStart").value||todayStr()
+   start:startV,
+   end:endV||undefined
  };
  if(editingFixedId){
    for(var i=0;i<S.fixed.length;i++){if(S.fixed[i].id===editingFixedId)S.fixed[i]=fx;}
