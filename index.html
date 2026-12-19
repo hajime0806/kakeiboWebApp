@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.2.4</title>
+<title>家計簿 v0.2.5</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -126,7 +126,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.2.4（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.2.5（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -276,7 +276,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.2.4：端末内保存＋スプレッドシート自動バックアップ対応。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.2.5：端末内保存＋スプレッドシート自動バックアップ対応。</div>
 </section>
 
 <nav class="tabs">
@@ -402,6 +402,11 @@ function nextPaydayStr(fromStr){
  if(cand<=fromStr){m++;if(m>11){m=0;y++;}cand=y+"-"+pad2(m+1)+"-"+pad2(Math.min(pd,daysInMonth(y,m)));}
  return cand;
 }
+function foodCoveredDates(){
+ var s={};
+ S.entries.forEach(function(e){if(e.type==="out"&&e.cat==="食費"&&e.amount>0)s[e.date]=true;});
+ return s;
+}
 function forecastTo(targetStr){
  var today=todayStr();
  var pd0=parseD(targetStr);
@@ -414,11 +419,13 @@ function forecastTo(targetStr){
  var fixedIn=0,fixedOut=0,otherNet=0;
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=e;});
+ var foodCov=foodCoveredDates();
  var cur=addDays(today,1);
  while(cur<targetStr){
-   var dayNet=-(S.settings.foodPerDay||0);
+   var hasFood=foodCov[cur]===true;
+   var dayNet=hasFood?0:-(S.settings.foodPerDay||0);
    var inWin=cur>baseDate;
-   if(inWin){foodTotal+=(S.settings.foodPerDay||0);foodDays++;}
+   if(inWin&&!hasFood){foodTotal+=(S.settings.foodPerDay||0);foodDays++;}
    S.entries.forEach(function(e){if(e.date===cur){var es=(e.type==="in"?e.amount:-e.amount);dayNet+=es;if(!e.fixedId&&inWin)otherNet+=es;}});
    for(var i=0;i<S.fixed.length;i++){
      var fx=S.fixed[i];
@@ -486,6 +493,7 @@ function monthForecast(y,m){
  var fixedIn=0,fixedOut=0,otherNet=0,foodTotal=0,foodDays=0;
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=e;});
+ var foodCovM=foodCoveredDates();
  for(var d=1;d<=dim;d++){
    var ds=y+"-"+pad2(m+1)+"-"+pad2(d);
    var net=0;
@@ -500,7 +508,7 @@ function monthForecast(y,m){
        if(!entM)net+=sgn;
      }
    }
-   if(ds>today){net-=(S.settings.foodPerDay||0);foodTotal+=(S.settings.foodPerDay||0);foodDays++;}
+   if(ds>today&&!foodCovM[ds]){net-=(S.settings.foodPerDay||0);foodTotal+=(S.settings.foodPerDay||0);foodDays++;}
    bal+=net;
    if(ds>=today&&(minBal===null||bal<minBal)){minBal=bal;minDate=ds;}
  }
@@ -1075,8 +1083,9 @@ function renderGraph(){
    var tom=addDays(todayStr(),1);
    var estFrom=r.from>tom?r.from:tom;
    if(estFrom<=r.to){
+     var cov=foodCoveredDates();
      var n=0,c=estFrom;
-     while(c<=r.to){n++;c=addDays(c,1);}
+     while(c<=r.to){if(!cov[c])n++;c=addDays(c,1);}
      var estFood=(S.settings.foodPerDay||0)*n;
      if(estFood>0)agg["見込み食費"]=estFood;
    }
