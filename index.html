@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.2.6</title>
+<title>家計簿 v0.2.7</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -126,7 +126,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.2.6（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.2.7（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -276,7 +276,7 @@ nav.tabs svg{width:21px;height:21px}
   <textarea id="ioBox" placeholder="バックアップはここに表示されます。復元する時はJSONをここに貼って下のボタンを押してください。"></textarea>
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
-  <div class="small" style="padding:4px 14px 20px">v0.2.6：端末内保存＋スプレッドシート自動バックアップ対応。</div>
+  <div class="small" style="padding:4px 14px 20px">v0.2.7：端末内保存＋スプレッドシート自動バックアップ対応。</div>
 </section>
 
 <nav class="tabs">
@@ -1085,8 +1085,10 @@ function renderGraph(){
    if(estFrom<=r.to){
      var n=0,c=estFrom;
      while(c<=r.to){n++;c=addDays(c,1);}
-     var estFood=(S.settings.foodPerDay||0)*n-(agg["食費"]||0);
-     if(estFood>0)agg["見込み食費"]=estFood;
+     var cov=foodCoveredDates(),cnt=0;
+     Object.keys(cov).forEach(function(d){if(d>=r.from&&d<=r.to)cnt++;});
+     var estFood=(S.settings.foodPerDay||0)*Math.max(0,n-cnt);
+     if(estFood>0)agg["食費見込み残"]=estFood;
    }
  }
  var keys=Object.keys(agg).sort(function(a,b){return agg[b]-agg[a];});
