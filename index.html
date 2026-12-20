@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.11</title>
+<title>家計簿 v0.3.12</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -138,7 +138,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.11（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.12（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -362,7 +362,7 @@ function _deepEqual(a,b){
  for(var i=0;i<ka.length;i++){if(ka[i]!==kb[i])return false;if(!_deepEqual(a[ka[i]],b[kb[i]]))return false;}
  return true;
 }
-function ingest(st){
+function _ingestInner(st){
  var repairs=[];
  function rep(kind,path,lossy){repairs.push({kind:kind,path:path,lossy:!!lossy});}
  if(!_isPlain(st))return {ok:false,state:null,repairs:[{kind:"reject",path:"",lossy:true}]};
@@ -438,10 +438,22 @@ function ingest(st){
  if(!seen.snaps)out.snaps=normSnaps(undefined);
  return {ok:true,state:out,repairs:repairs};
 }
+function ingest(st){
+ try{return _ingestInner(st);}
+ catch(e){return {ok:false,state:null,repairs:[{kind:"error",path:"",lossy:true}]};}
+}
+function keepDeviceSettings(next,prev){
+ if(next&&next.settings&&prev&&prev.settings){
+  next.settings.syncUrl=prev.settings.syncUrl;
+  next.settings.syncToken=prev.settings.syncToken;
+  next.settings.syncAuto=prev.settings.syncAuto;
+ }
+ return next;
+}
 function renderIngestDiag(){
  var el=$("ingestDiag");if(!el)return;
  if(!ingestDiag){el.textContent="診断: 未実施";return;}
- el.textContent=ingestDiag.diff?("診断: 差分あり 修復 "+ingestDiag.diffCount+"件（データを捨てる修復 "+ingestDiag.lossyCount+"件）"):("診断: 差分なし／修復 "+ingestDiag.diffCount+"件");
+ el.textContent=ingestDiag.repairs?("診断: 読み込み修復 "+ingestDiag.repairs+"件（データを捨てる修復 "+ingestDiag.lossyCount+"件）"):"診断: 修復なし（正常）";
 }
 function normalizeState(st){
  if(!st||typeof st!=="object")return defaultState();
@@ -459,11 +471,13 @@ function normalizeState(st){
 }
 function loadState(){
  var raw=null;
- try{raw=localStorage.getItem(LS_KEY);if(raw){var parsed=JSON.parse(raw);var ig=null;try{ig=ingest(parsed);}catch(e3){ig=null;}
-  S=normalizeState(parsed);
-  if(ig){try{var rc=ig.repairs?ig.repairs.length:0,lc=0;if(ig.repairs)for(var ri=0;ri<ig.repairs.length;ri++)if(ig.repairs[ri].lossy)lc++;
-   ingestDiag={diff:!(ig.ok&&_deepEqual(ig.state,S)),diffCount:rc,lossyCount:lc};}catch(e4){ingestDiag=null;}}
-  return;}}
+ try{raw=localStorage.getItem(LS_KEY);if(raw){var ig=ingest(JSON.parse(raw));
+  if(ig.ok){S=ig.state;var lc=0;for(var ri=0;ri<ig.repairs.length;ri++)if(ig.repairs[ri].lossy)lc++;
+   if(lc>0){try{if(!localStorage.getItem(LS_KEY+"_preIngest"))localStorage.setItem(LS_KEY+"_preIngest",raw);}catch(e5){}}
+   ingestDiag={repairs:ig.repairs.length,lossyCount:lc};return;}
+  try{localStorage.setItem(LS_KEY+"_broken",raw);}catch(e2){}
+  loadBroken=true;
+ }}
  catch(e){if(raw){try{localStorage.setItem(LS_KEY+"_broken",raw);}catch(e2){} loadBroken=true;}}
  S=defaultState();saveState();
 }
@@ -1467,10 +1481,11 @@ function syncRestore(){
  fetch(url).then(function(r){return r.json();}).then(function(j){
    if(!j||!j.ok){toast("復元データの取得に失敗しました");return;}
    if(!j.state){toast("クラウドにバックアップがありません");return;}
+   if(!Array.isArray(j.state.entries)||!_isPlain(j.state.settings)){toast("復元データの形が正しくないため、復元を中止しました");return;}
    if(!confirm("クラウドのバックアップ（"+(j.at||"")+"）で復元します。今の端末のデータは置き換わります。よろしいですか？"))return;
-   var keepUrl=S.settings.syncUrl,keepToken=S.settings.syncToken,keepAuto=S.settings.syncAuto;
-   S=normalizeState(j.state);
-   S.settings.syncUrl=keepUrl;S.settings.syncToken=keepToken;S.settings.syncAuto=keepAuto;
+   var ig=ingest(j.state);
+   if(!ig.ok){toast("復元データの形が正しくないため、復元を中止しました");return;}
+   S=keepDeviceSettings(ig.state,S);
    saveState();
    location.reload();
  }).catch(function(){toast("復元データの取得に失敗しました");});
@@ -1568,8 +1583,12 @@ function init(){
  $("btnImport").addEventListener("click",function(){
    try{
      var obj=JSON.parse($("ioBox").value);
-     if(!obj.entries||!obj.settings)throw new Error("bad");
-     S=normalizeState(obj);saveState();generateFixed();buildWheel(0);renderSettings();toast("復元しました");
+     if(!Array.isArray(obj.entries)||!_isPlain(obj.settings))throw new Error("bad");
+     var ig=ingest(obj);
+     if(!ig.ok)throw new Error("bad");
+     var lc2=0;for(var ii=0;ii<ig.repairs.length;ii++)if(ig.repairs[ii].lossy)lc2++;
+     if(lc2>0&&!confirm("貼り付けたデータに、現在の形に直す修復が "+ig.repairs.length+" 件（うちデータを捨てる修復が "+lc2+" 件）あります。そのまま復元しますか？"))return;
+     S=ig.state;saveState();generateFixed();buildWheel(0);renderSettings();toast("復元しました");
    }catch(e){toast("JSONの読み込みに失敗しました");}
  });
  $("btnReset").addEventListener("click",function(){
