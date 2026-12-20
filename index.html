@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.5</title>
+<title>家計簿 v0.3.6</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -136,7 +136,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.3.5（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.6（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -1443,6 +1443,21 @@ function init(){
  });
 }
 if(typeof document!=="undefined"&&document.addEventListener){document.addEventListener("DOMContentLoaded",init);}
+/* 最新版チェック: 自分の版とサーバー側の版が違えば一度だけ読み直す */
+(function(){try{
+ if(typeof window==="undefined"||!window.fetch||!window.sessionStorage)return;
+ var m=/家計簿 v([0-9.]+)/.exec(document.documentElement.innerHTML);
+ if(!m)return;var mine=m[1];
+ setTimeout(function(){
+  fetch(location.href,{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
+   var n=/家計簿 v([0-9.]+)/.exec(t);
+   if(!n||n[1]===mine)return;
+   if(sessionStorage.getItem("kbUpd")===n[1])return;
+   sessionStorage.setItem("kbUpd",n[1]);
+   location.reload();
+  }).catch(function(){});
+ },1500);
+}catch(e){}})();
 </script>
 </body>
 </html>
