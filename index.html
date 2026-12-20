@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.6</title>
+<title>家計簿 v0.3.7</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -65,10 +65,12 @@ header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .fcCard.mf .mfHeadDiff.minus{color:#ffb3ab}
 .fcCard.mf .mfChev{font-size:20px;opacity:.9;padding:6px 10px;cursor:pointer}
 .fcCard .fcRow{display:flex;justify-content:space-between;font-size:13px;margin-top:5px;opacity:.95}
-.fcCard .fcGrid{display:grid;grid-template-columns:max-content 1fr;column-gap:18px;align-items:start}
-.fcCard .fcCell{margin-top:9px}
-.fcCard .fcLab{font-size:12px;opacity:.85}
-.fcCard .fcAmt{font-size:16px;font-weight:700;margin-top:1px}
+.fcCard{font-variant-numeric:tabular-nums}
+.fcTop{display:flex;gap:18px;align-items:flex-start;margin-top:8px}
+.fcList{border-top:1px solid rgba(255,255,255,.25);margin-top:12px;padding-top:6px}
+.fcLi{display:flex;justify-content:space-between;align-items:baseline;margin-top:7px}
+.fcLiL{font-size:12px;opacity:.85}
+.fcLiA{font-size:16px;font-weight:700;white-space:nowrap}
 .fcCard .fcDiffL{font-size:12px;font-weight:400}
 .fcCard .fcDiffA{font-size:17px;font-weight:800}
 .mTitleWrap{position:relative}
@@ -136,7 +138,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.3.6（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.7（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -169,12 +171,15 @@ nav.tabs svg{width:21px;height:21px}
       <span><span class="fcHeadAmt" id="fcHeadAmt">―</span> <span class="fcChev" id="fcChev">▾</span></span>
     </div>
     <div id="fcBody">
-      <div class="fcGrid">
-      <div class="fcMain" id="fcMain">―</div><div class="fcDiff" id="fcDiff"><div class="fcDiffL" id="fcDiffL">見込み</div><div class="fcDiffA" id="fcDiffA">―</div></div>
-      <div class="fcCell"><div class="fcLab" id="fcStartL">開始残高</div><div class="fcAmt" id="fcStart">―</div></div><div class="fcCell"><div class="fcLab" id="fcMinL">最低残高</div><div class="fcAmt" id="fcMin">―</div></div>
-      <div class="fcCell" id="fcNowRow"><div class="fcLab">現在残高</div><div class="fcAmt" id="fcNow">―</div></div><div class="fcCell" id="fcNowSpacer"></div>
-      <div class="fcCell"><div class="fcLab">定期収入</div><div class="fcAmt" id="fcIn">―</div></div><div class="fcCell"><div class="fcLab">固定費</div><div class="fcAmt" id="fcOut">―</div></div>
-      <div class="fcCell"><div class="fcLab" id="fcFoodL">食費見込み残</div><div class="fcAmt" id="fcFood">―</div></div><div class="fcCell" id="fcOtherRow" style="display:none"><div class="fcLab">その他の収支</div><div class="fcAmt" id="fcOther">―</div></div>
+      <div class="fcTop"><div class="fcMain" id="fcMain">―</div><div class="fcDiff" id="fcDiff"><div class="fcDiffL" id="fcDiffL">見込み</div><div class="fcDiffA" id="fcDiffA">―</div></div></div>
+      <div class="fcList">
+      <div class="fcLi"><span class="fcLiL" id="fcStartL">開始残高</span><span class="fcLiA" id="fcStart">―</span></div>
+      <div class="fcLi"><span class="fcLiL" id="fcMinL">最低残高</span><span class="fcLiA" id="fcMin">―</span></div>
+      <div class="fcLi" id="fcNowRow"><span class="fcLiL">現在残高</span><span class="fcLiA" id="fcNow">―</span></div>
+      <div class="fcLi"><span class="fcLiL">定期収入</span><span class="fcLiA" id="fcIn">―</span></div>
+      <div class="fcLi"><span class="fcLiL">固定費</span><span class="fcLiA" id="fcOut">―</span></div>
+      <div class="fcLi"><span class="fcLiL" id="fcFoodL">食費見込み残</span><span class="fcLiA" id="fcFood">―</span></div>
+      <div class="fcLi" id="fcOtherRow" style="display:none"><span class="fcLiL">その他の収支</span><span class="fcLiA" id="fcOther">―</span></div>
       </div>
     </div>
     <div class="fcFoot"><span class="fcCyc" id="fcCycleBtn">前の周期</span></div>
@@ -185,11 +190,14 @@ nav.tabs svg{width:21px;height:21px}
       <span><span class="mfHeadAmt" id="mfHeadAmt">―</span> <span class="mfHeadDiff" id="mfHeadDiff"></span> <span class="mfChev" id="mfChev">▸</span></span>
     </div>
     <div id="mfBody" style="display:none">
-      <div class="fcGrid">
-      <div class="fcMain" id="mfMain">―</div><div class="fcDiff" id="mfDiff"><div class="fcDiffL" id="mfDiffL">見込み</div><div class="fcDiffA" id="mfDiffA">―</div></div>
-      <div class="fcCell"><div class="fcLab">月初の繰越</div><div class="fcAmt" id="mfCarry">―</div></div><div class="fcCell"><div class="fcLab" id="mfMinL">最低残高</div><div class="fcAmt" id="mfMin">―</div></div>
-      <div class="fcCell"><div class="fcLab">定期収入</div><div class="fcAmt" id="mfIn">―</div></div><div class="fcCell"><div class="fcLab">固定費</div><div class="fcAmt" id="mfOut">―</div></div>
-      <div class="fcCell"><div class="fcLab">食費見込み残</div><div class="fcAmt" id="mfFood">―</div></div><div class="fcCell" id="mfOtherRow" style="display:none"><div class="fcLab">その他の収支</div><div class="fcAmt" id="mfOther">―</div></div>
+      <div class="fcTop"><div class="fcMain" id="mfMain">―</div><div class="fcDiff" id="mfDiff"><div class="fcDiffL" id="mfDiffL">見込み</div><div class="fcDiffA" id="mfDiffA">―</div></div></div>
+      <div class="fcList">
+      <div class="fcLi"><span class="fcLiL">月初の繰越</span><span class="fcLiA" id="mfCarry">―</span></div>
+      <div class="fcLi"><span class="fcLiL" id="mfMinL">最低残高</span><span class="fcLiA" id="mfMin">―</span></div>
+      <div class="fcLi"><span class="fcLiL">定期収入</span><span class="fcLiA" id="mfIn">―</span></div>
+      <div class="fcLi"><span class="fcLiL">固定費</span><span class="fcLiA" id="mfOut">―</span></div>
+      <div class="fcLi"><span class="fcLiL">食費見込み残</span><span class="fcLiA" id="mfFood">―</span></div>
+      <div class="fcLi" id="mfOtherRow" style="display:none"><span class="fcLiL">その他の収支</span><span class="fcLiA" id="mfOther">―</span></div>
       </div>
     </div>
   </div>
@@ -594,7 +602,7 @@ function renderMonthForecast(){
  $("mfMin").textContent=fmt(r.min)+" 円";
  $("mfIn").textContent="+"+fmt(r.fixedIn)+" 円";
  $("mfOut").textContent="-"+fmt(r.fixedOut)+" 円";
- $("mfOtherRow").style.display=r.otherNet!==0?"block":"none";
+ $("mfOtherRow").style.display=r.otherNet!==0?"":"none";
  $("mfOther").textContent=(r.otherNet>=0?"+":"")+fmt(r.otherNet)+" 円";
  $("mfFood").textContent="-"+fmt(r.foodTotal)+" 円";
 }
@@ -850,11 +858,9 @@ function renderForecast(){
  $("fcStart").textContent=fmt(f.startBal!==undefined?f.startBal:f.baseBal)+" 円";
  if(!got.ended&&f.baseDate===todayStr()){
    $("fcNowRow").style.display="";
-   $("fcNowSpacer").style.display="";
    $("fcNow").textContent=fmt(f.now)+" 円";
  }else{
    $("fcNowRow").style.display="none";
-   $("fcNowSpacer").style.display="none";
    $("fcNow").textContent="";
  }
  var md=parseD(f.minDate);
@@ -864,7 +870,7 @@ function renderForecast(){
  $("fcOut").textContent="-"+fmt(f.fixedOut)+" 円";
  if(got.ended){$("fcFoodL").textContent="食費（実績）";$("fcFood").textContent="-"+fmt(f.foodTotal)+" 円";}
  else{$("fcFoodL").textContent="食費見込み残（"+f.foodBase+"日−"+f.foodInput+"日）";$("fcFood").textContent="-"+fmt(f.foodTotal)+" 円";}
- $("fcOtherRow").style.display=f.otherNet!==0?"block":"none";
+ $("fcOtherRow").style.display=f.otherNet!==0?"":"none";
  $("fcOther").textContent=(f.otherNet>=0?"+":"")+fmt(f.otherNet)+" 円";
  $("fcHeadAmt").textContent=fmt(f.final)+" 円";
  $("fcBody").style.display=fcOpen?"block":"none";
