@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.12</title>
+<title>家計簿 v0.3.13</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -71,6 +71,7 @@ header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .fcLi{display:flex;justify-content:space-between;align-items:baseline;margin-top:7px}
 .fcLiL{font-size:12px;opacity:.85}
 .fcLiA{font-size:16px;font-weight:700;white-space:nowrap}
+.fcGroupH{font-size:11px;opacity:.65;margin-top:11px;letter-spacing:.08em}
 .fcCard .fcDiffL{font-size:12px;font-weight:400}
 .fcCard .fcDiffA{font-size:17px;font-weight:800}
 .mTitleWrap{position:relative}
@@ -138,7 +139,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.12（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.13（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -179,8 +180,13 @@ nav.tabs svg{width:21px;height:21px}
       <div class="fcLi"><span class="fcLiL">定期収入</span><span class="fcLiA" id="fcIn">―</span></div>
       <div class="fcLi"><span class="fcLiL">固定費</span><span class="fcLiA" id="fcOut">―</span></div>
       <div class="fcLi"><span class="fcLiL" id="fcFoodL">食費見込み残</span><span class="fcLiA" id="fcFood">―</span></div>
-      <div class="fcLi" id="fcFoodActRow" style="display:none"><span class="fcLiL">食費の実績</span><span class="fcLiA" id="fcFoodAct">―</span></div>
+      <div class="fcLi" id="fcFoodFutRow" style="display:none"><span class="fcLiL">食費（入力済み）</span><span class="fcLiA" id="fcFoodFut">―</span></div>
       <div class="fcLi" id="fcOtherRow" style="display:none"><span class="fcLiL">その他の収支</span><span class="fcLiA" id="fcOther">―</span></div>
+      <div class="fcGroupH" id="fcActHead" style="display:none">実績（今日まで）</div>
+      <div class="fcLi" id="fcInActRow" style="display:none"><span class="fcLiL">定期収入実績</span><span class="fcLiA" id="fcInAct">―</span></div>
+      <div class="fcLi" id="fcFixedActRow" style="display:none"><span class="fcLiL">固定費実績</span><span class="fcLiA" id="fcFixedAct">―</span></div>
+      <div class="fcLi" id="fcFoodActRow" style="display:none"><span class="fcLiL">食費実績</span><span class="fcLiA" id="fcFoodAct">―</span></div>
+      <div class="fcLi" id="fcOtherActRow" style="display:none"><span class="fcLiL">その他実績</span><span class="fcLiA" id="fcOtherAct">―</span></div>
       </div>
     </div>
     <div class="fcFoot"><span class="fcCyc" id="fcCycleBtn">前の周期</span></div>
@@ -198,8 +204,13 @@ nav.tabs svg{width:21px;height:21px}
       <div class="fcLi"><span class="fcLiL">定期収入</span><span class="fcLiA" id="mfIn">―</span></div>
       <div class="fcLi"><span class="fcLiL">固定費</span><span class="fcLiA" id="mfOut">―</span></div>
       <div class="fcLi"><span class="fcLiL">食費見込み残</span><span class="fcLiA" id="mfFood">―</span></div>
-      <div class="fcLi" id="mfFoodActRow" style="display:none"><span class="fcLiL">食費の実績</span><span class="fcLiA" id="mfFoodAct">―</span></div>
+      <div class="fcLi" id="mfFoodFutRow" style="display:none"><span class="fcLiL">食費（入力済み）</span><span class="fcLiA" id="mfFoodFut">―</span></div>
       <div class="fcLi" id="mfOtherRow" style="display:none"><span class="fcLiL">その他の収支</span><span class="fcLiA" id="mfOther">―</span></div>
+      <div class="fcGroupH" id="mfActHead" style="display:none">実績（今日まで）</div>
+      <div class="fcLi" id="mfInActRow" style="display:none"><span class="fcLiL">定期収入実績</span><span class="fcLiA" id="mfInAct">―</span></div>
+      <div class="fcLi" id="mfFixedActRow" style="display:none"><span class="fcLiL">固定費実績</span><span class="fcLiA" id="mfFixedAct">―</span></div>
+      <div class="fcLi" id="mfFoodActRow" style="display:none"><span class="fcLiL">食費実績</span><span class="fcLiA" id="mfFoodAct">―</span></div>
+      <div class="fcLi" id="mfOtherActRow" style="display:none"><span class="fcLiL">その他実績</span><span class="fcLiA" id="mfOtherAct">―</span></div>
       </div>
     </div>
   </div>
@@ -604,11 +615,13 @@ function forecastTo(targetStr){
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=e;});
  var fixedIn=0,fixedOut=0,manualPast=0,manualFuture=0,foodActual=0;
+ var fixedInAct=0,fixedOutAct=0,foodActualPast=0,foodFuture=0,otherAct=0,otherFuture=0;
  S.entries.forEach(function(e){
    if(e.date<prevPd||e.date>=targetStr||e.cancelled)return;
    var v=(e.type==="in"?e.amount:-e.amount);
-   if(e.fixedId){if(e.type==="in")fixedIn+=e.amount;else fixedOut+=e.amount;}
-   else{if(e.type==="out"&&e.cat==="食費")foodActual+=e.amount;if(e.date<=today)manualPast+=v;else manualFuture+=v;}
+   if(e.fixedId){if(e.type==="in"){fixedIn+=e.amount;if(e.date<=today)fixedInAct+=e.amount;}else{fixedOut+=e.amount;if(e.date<=today)fixedOutAct+=e.amount;}}
+   else if(e.type==="out"&&e.cat==="食費"){foodActual+=e.amount;if(e.date<=today){foodActualPast+=e.amount;manualPast+=v;}else{foodFuture+=e.amount;manualFuture+=v;}}
+   else{if(e.date<=today){manualPast+=v;otherAct+=v;}else{manualFuture+=v;otherFuture+=v;}}
  });
  for(var i=0;i<S.fixed.length;i++){
    var fx=S.fixed[i];
@@ -639,7 +652,7 @@ function forecastTo(targetStr){
    if(wBal<minBal){minBal=wBal;minDate=cur;}
    cur=addDays(cur,1);
  }
- return {payday:targetStr,now:nowBal,startBal:startBal,startDate:startDate,baseDate:isCurrent?today:startDate,baseBal:startBal,final:final,min:minBal,minDate:minDate,fixedNet:fixedIn-fixedOut,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:manualPast+manualFuture+foodActual,foodActual:foodActual,foodTotal:foodTotal,foodDays:Math.max(0,info.base-info.input),foodBase:info.base,foodInput:info.input};
+ return {payday:targetStr,now:nowBal,startBal:startBal,startDate:startDate,baseDate:isCurrent?today:startDate,baseBal:startBal,final:final,min:minBal,minDate:minDate,fixedNet:fixedIn-fixedOut,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:manualPast+manualFuture+foodActual,foodActual:foodActual,foodTotal:foodTotal,foodDays:Math.max(0,info.base-info.input),foodBase:info.base,foodInput:info.input,fixedInAct:fixedInAct,fixedOutAct:fixedOutAct,foodActualPast:foodActualPast,foodFuture:foodFuture,otherAct:otherAct,otherFuture:otherFuture};
 }
 function paydayForMonth(y,m){
  var pd=S.settings.payday||15;
@@ -692,12 +705,16 @@ function monthForecast(y,m){
  var startBal=projectedBalanceTo(addDays(mFirst,-1));
  var bal=startBal,minBal=null,minDate=mFirst;
  var fixedIn=0,fixedOut=0,otherNet=0,foodTotal=0,foodDays=0,foodActualM=0;
+ var fixedInActM=0,fixedOutActM=0,foodActualPastM=0,foodFutureM=0,otherActM=0,otherFutureM=0;
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=e;});
  for(var d=1;d<=dim;d++){
    var ds=y+"-"+pad2(m+1)+"-"+pad2(d);
    var net=0;
-   S.entries.forEach(function(e){if(e.date===ds){var es2=(e.type==="in"?e.amount:-e.amount);net+=es2;if(e.fixedId){if(e.type==="in")fixedIn+=e.amount;else fixedOut+=e.amount;}else{if(e.type==="out"&&e.cat==="食費")foodActualM+=e.amount;otherNet+=es2;}}});
+   S.entries.forEach(function(e){if(e.date===ds){var es2=(e.type==="in"?e.amount:-e.amount);net+=es2;
+     if(e.fixedId){if(e.type==="in"){fixedIn+=e.amount;if(ds<=today)fixedInActM+=e.amount;}else{fixedOut+=e.amount;if(ds<=today)fixedOutActM+=e.amount;}}
+     else if(e.type==="out"&&e.cat==="食費"){foodActualM+=e.amount;if(ds<=today)foodActualPastM+=e.amount;else foodFutureM+=e.amount;otherNet+=es2;}
+     else{if(ds<=today)otherActM+=es2;else otherFutureM+=es2;otherNet+=es2;}}});
    for(var i=0;i<S.fixed.length;i++){
      var fx=S.fixed[i];
      if(fixedDatesIn(fx,ds,ds).length&&!genMap[fx.id+"|"+ds]){
@@ -711,6 +728,7 @@ function monthForecast(y,m){
  }
  if(minBal===null){minBal=bal;}
  return {start:startBal,end:bal,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:otherNet+foodActualM,foodActual:foodActualM,foodTotal:foodTotal,foodDays:foodDays,
+   fixedInActM:fixedInActM,fixedOutActM:fixedOutActM,foodActualPastM:foodActualPastM,foodFutureM:foodFutureM,otherActM:otherActM,otherFutureM:otherFutureM,
    min:minBal,minDate:minDate};
 }
 function renderMonthForecast(){
@@ -740,13 +758,25 @@ function renderMonthForecast(){
  var md=parseD(r.minDate);
  $("mfMinL").textContent="最低残高（"+(md.getMonth()+1)+"/"+md.getDate()+"）";
  $("mfMin").textContent=fmt(r.min)+" 円";
- $("mfIn").textContent="+"+fmt(r.fixedIn)+" 円";
- $("mfOut").textContent="-"+fmt(r.fixedOut)+" 円";
- $("mfFoodActRow").style.display=r.foodActual>0?"":"none";
- if(r.foodActual>0)$("mfFoodAct").textContent="-"+fmt(r.foodActual)+" 円";
- $("mfOtherRow").style.display=r.otherNet!==0?"":"none";
- $("mfOther").textContent=(r.otherNet>=0?"+":"")+fmt(r.otherNet)+" 円";
+ $("mfIn").textContent="+"+fmt(r.fixedIn-(r.fixedInActM||0))+" 円";
+ $("mfOut").textContent="-"+fmt(r.fixedOut-(r.fixedOutActM||0))+" 円";
  $("mfFood").textContent="-"+fmt(r.foodTotal)+" 円";
+ var mFut=r.foodFutureM||0;
+ $("mfFoodFutRow").style.display=mFut>0?"":"none";
+ if(mFut>0)$("mfFoodFut").textContent="-"+fmt(mFut)+" 円";
+ var moF=r.otherFutureM||0;
+ $("mfOtherRow").style.display=moF!==0?"":"none";
+ $("mfOther").textContent=(moF>=0?"+":"")+fmt(moF)+" 円";
+ var miA=r.fixedInActM||0,moA=r.fixedOutActM||0,mfdA=r.foodActualPastM||0,motA=r.otherActM||0;
+ $("mfActHead").style.display=(miA!==0||moA!==0||mfdA>0||motA!==0)?"":"none";
+ $("mfInActRow").style.display=miA!==0?"":"none";
+ if(miA!==0)$("mfInAct").textContent="+"+fmt(miA)+" 円";
+ $("mfFixedActRow").style.display=moA!==0?"":"none";
+ if(moA!==0)$("mfFixedAct").textContent="-"+fmt(moA)+" 円";
+ $("mfFoodActRow").style.display=mfdA>0?"":"none";
+ if(mfdA>0)$("mfFoodAct").textContent="-"+fmt(mfdA)+" 円";
+ $("mfOtherActRow").style.display=motA!==0?"":"none";
+ if(motA!==0)$("mfOtherAct").textContent=(motA>=0?"+":"")+fmt(motA)+" 円";
 }
 var mfOpen=false;
 function toggleMf(){mfOpen=!mfOpen;renderMonthForecast();}
@@ -1008,15 +1038,31 @@ function renderForecast(){
  var md=parseD(f.minDate);
  $("fcMinL").textContent="最低残高（"+(md.getMonth()+1)+"/"+md.getDate()+"）";
  $("fcMin").textContent=fmt(f.min)+" 円";
- $("fcIn").textContent="+"+fmt(f.fixedIn)+" 円";
- $("fcOut").textContent="-"+fmt(f.fixedOut)+" 円";
+ $("fcIn").textContent="+"+fmt(f.fixedIn-(got.ended?0:(f.fixedInAct||0)))+" 円";
+ $("fcOut").textContent="-"+fmt(f.fixedOut-(got.ended?0:(f.fixedOutAct||0)))+" 円";
  if(got.ended){$("fcFoodL").textContent="食費（実績）";$("fcFood").textContent="-"+fmt(f.foodTotal)+" 円";}
  else{$("fcFoodL").textContent="食費見込み残（"+f.foodBase+"日−"+f.foodInput+"日）";$("fcFood").textContent="-"+fmt(f.foodTotal)+" 円";}
- var fAct=(!f.actual&&f.foodActual)?f.foodActual:0;
- $("fcFoodActRow").style.display=fAct>0?"":"none";
- if(fAct>0)$("fcFoodAct").textContent="-"+fmt(fAct)+" 円";
- $("fcOtherRow").style.display=f.otherNet!==0?"":"none";
- $("fcOther").textContent=(f.otherNet>=0?"+":"")+fmt(f.otherNet)+" 円";
+ var fFut=got.ended?0:(f.foodFuture||0);
+ $("fcFoodFutRow").style.display=fFut>0?"":"none";
+ if(fFut>0)$("fcFoodFut").textContent="-"+fmt(fFut)+" 円";
+ if(got.ended){
+   $("fcOtherRow").style.display=f.otherNet!==0?"":"none";
+   $("fcOther").textContent=(f.otherNet>=0?"+":"")+fmt(f.otherNet)+" 円";
+ }else{
+   var oF=f.otherFuture||0;
+   $("fcOtherRow").style.display=oF!==0?"":"none";
+   $("fcOther").textContent=(oF>=0?"+":"")+fmt(oF)+" 円";
+ }
+ var iA=got.ended?0:(f.fixedInAct||0),oA=got.ended?0:(f.fixedOutAct||0),fdA=got.ended?0:(f.foodActualPast||0),otA=got.ended?0:(f.otherAct||0);
+ $("fcActHead").style.display=(iA!==0||oA!==0||fdA>0||otA!==0)?"":"none";
+ $("fcInActRow").style.display=iA!==0?"":"none";
+ if(iA!==0)$("fcInAct").textContent="+"+fmt(iA)+" 円";
+ $("fcFixedActRow").style.display=oA!==0?"":"none";
+ if(oA!==0)$("fcFixedAct").textContent="-"+fmt(oA)+" 円";
+ $("fcFoodActRow").style.display=fdA>0?"":"none";
+ if(fdA>0)$("fcFoodAct").textContent="-"+fmt(fdA)+" 円";
+ $("fcOtherActRow").style.display=otA!==0?"":"none";
+ if(otA!==0)$("fcOtherAct").textContent=(otA>=0?"+":"")+fmt(otA)+" 円";
  $("fcHeadAmt").textContent=fmt(f.final)+" 円";
  $("fcBody").style.display=fcOpen?"block":"none";
  $("fcHeadAmt").style.display=fcOpen?"none":"";
