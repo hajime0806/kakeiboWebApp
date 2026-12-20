@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.10</title>
+<title>家計簿 v0.3.11</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -138,7 +138,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.10（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.11（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -291,6 +291,7 @@ nav.tabs svg{width:21px;height:21px}
     <div class="fRow"><label>合言葉</label><input type="text" id="syncToken" placeholder="GASと同じ合言葉"></div>
     <div class="fRow"><label>自動</label><input type="checkbox" id="syncAuto" style="width:22px;height:22px"></div>
     <div class="small" id="syncStatus">未設定です</div>
+    <div class="small" id="ingestDiag"></div>
     <button class="btn" id="btnSyncNow" type="button">今すぐバックアップ</button>
     <button class="btn" id="btnSyncRestore" type="button">クラウドから復元</button>
   </div>
@@ -344,6 +345,104 @@ function roundRec(type,cat,actual){
 }
 /* ===== 状態 ===== */
 var S;
+var ingestDiag=null;
+function _isPlain(v){return !!v&&typeof v==="object"&&!Array.isArray(v);}
+function _cloneVal(v){
+ if(Array.isArray(v)){var a=[];for(var i=0;i<v.length;i++)a.push(_cloneVal(v[i]));return a;}
+ if(_isPlain(v)){var o={};for(var k in v){if(k==="__proto__")continue;if(Object.prototype.hasOwnProperty.call(v,k))o[k]=_cloneVal(v[k]);}return o;}
+ return v;
+}
+function _deepEqual(a,b){
+ if(a===b)return true;
+ if(typeof a!==typeof b)return false;
+ if(!a||!b||typeof a!=="object")return false;
+ if(Array.isArray(a)!==Array.isArray(b))return false;
+ var ka=Object.keys(a),kb=Object.keys(b);
+ if(ka.length!==kb.length)return false;
+ for(var i=0;i<ka.length;i++){if(ka[i]!==kb[i])return false;if(!_deepEqual(a[ka[i]],b[kb[i]]))return false;}
+ return true;
+}
+function ingest(st){
+ var repairs=[];
+ function rep(kind,path,lossy){repairs.push({kind:kind,path:path,lossy:!!lossy});}
+ if(!_isPlain(st))return {ok:false,state:null,repairs:[{kind:"reject",path:"",lossy:true}]};
+ var hasClue=("entries" in st)||("settings" in st)||("fixed" in st)||("fixedGen" in st)||("catsOut" in st)||("catsIn" in st)||("snaps" in st);
+ if(!hasClue)return {ok:false,state:null,repairs:[{kind:"reject",path:"",lossy:true}]};
+ function normList(v,path){
+   if(v===undefined){rep("fillMissing",path,false);return [];}
+   if(!Array.isArray(v)){rep("replaceType",path,true);return [];}
+   var out=[];
+   for(var i=0;i<v.length;i++){
+     if(_isPlain(v[i]))out.push(_cloneVal(v[i]));
+     else rep("dropElement",path+"["+i+"]",true);
+   }
+   return out;
+ }
+ function normSettings(v){
+   if(v===undefined){rep("fillMissing","settings",false);return {openingBalance:0,payday:15,foodPerDay:3000};}
+   if(!_isPlain(v)){rep("replaceType","settings",true);return {openingBalance:0,payday:15,foodPerDay:3000};}
+   var o=_cloneVal(v);
+   var defs={openingBalance:0,payday:15,foodPerDay:3000};
+   var keys=["openingBalance","payday","foodPerDay"];
+   for(var i=0;i<keys.length;i++){
+     var k=keys[i];
+     if(!(k in o)){o[k]=defs[k];rep("fillMissing","settings."+k,false);}
+     else if(typeof o[k]!=="number"){o[k]=defs[k];rep("replaceType","settings."+k,true);}
+   }
+   return o;
+ }
+ function normCats(v,path,def){
+   if(v===undefined){rep("fillMissing",path,false);return def.slice();}
+   if(!Array.isArray(v)){rep("replaceType",path,true);return def.slice();}
+   if(!v.length){rep("fillDefault",path,false);return def.slice();}
+   return _cloneVal(v);
+ }
+ function normFixedGen(v){
+   if(v===undefined){rep("fillMissing","fixedGen",false);return {};}
+   if(!_isPlain(v)){rep("replaceType","fixedGen",true);return {};}
+   var o={};
+   for(var k in v){
+     if(k==="__proto__")continue;
+     if(!Object.prototype.hasOwnProperty.call(v,k))continue;
+     if(_isPlain(v[k]))o[k]=_cloneVal(v[k]);
+     else{o[k]={};rep("replaceType","fixedGen."+k,true);}
+   }
+   return o;
+ }
+ function normSnaps(v){
+   if(v===undefined){rep("fillMissing","snaps",false);return {};}
+   if(!_isPlain(v)){rep("replaceType","snaps",true);return {};}
+   return _cloneVal(v);
+ }
+ var out={};
+ var seen={};
+ for(var key in st){
+   if(key==="__proto__"){rep("dropProtoKey","__proto__",true);continue;}
+   if(!Object.prototype.hasOwnProperty.call(st,key))continue;
+   seen[key]=true;
+   if(key==="entries")out.entries=normList(st.entries,"entries");
+   else if(key==="fixed")out.fixed=normList(st.fixed,"fixed");
+   else if(key==="fixedGen")out.fixedGen=normFixedGen(st.fixedGen);
+   else if(key==="settings")out.settings=normSettings(st.settings);
+   else if(key==="catsOut")out.catsOut=normCats(st.catsOut,"catsOut",DEFAULT_CATS_OUT);
+   else if(key==="catsIn")out.catsIn=normCats(st.catsIn,"catsIn",DEFAULT_CATS_IN);
+   else if(key==="snaps")out.snaps=normSnaps(st.snaps);
+   else out[key]=_cloneVal(st[key]);
+ }
+ if(!seen.entries)out.entries=normList(undefined,"entries");
+ if(!seen.fixed)out.fixed=normList(undefined,"fixed");
+ if(!seen.fixedGen)out.fixedGen=normFixedGen(undefined);
+ if(!seen.settings)out.settings=normSettings(undefined);
+ if(!seen.catsOut)out.catsOut=normCats(undefined,"catsOut",DEFAULT_CATS_OUT);
+ if(!seen.catsIn)out.catsIn=normCats(undefined,"catsIn",DEFAULT_CATS_IN);
+ if(!seen.snaps)out.snaps=normSnaps(undefined);
+ return {ok:true,state:out,repairs:repairs};
+}
+function renderIngestDiag(){
+ var el=$("ingestDiag");if(!el)return;
+ if(!ingestDiag){el.textContent="診断: 未実施";return;}
+ el.textContent=ingestDiag.diff?("診断: 差分あり 修復 "+ingestDiag.diffCount+"件（データを捨てる修復 "+ingestDiag.lossyCount+"件）"):("診断: 差分なし／修復 "+ingestDiag.diffCount+"件");
+}
 function normalizeState(st){
  if(!st||typeof st!=="object")return defaultState();
  if(!Array.isArray(st.entries))st.entries=[];
@@ -360,7 +459,11 @@ function normalizeState(st){
 }
 function loadState(){
  var raw=null;
- try{raw=localStorage.getItem(LS_KEY);if(raw){S=normalizeState(JSON.parse(raw));return;}}
+ try{raw=localStorage.getItem(LS_KEY);if(raw){var parsed=JSON.parse(raw);var ig=null;try{ig=ingest(parsed);}catch(e3){ig=null;}
+  S=normalizeState(parsed);
+  if(ig){try{var rc=ig.repairs?ig.repairs.length:0,lc=0;if(ig.repairs)for(var ri=0;ri<ig.repairs.length;ri++)if(ig.repairs[ri].lossy)lc++;
+   ingestDiag={diff:!(ig.ok&&_deepEqual(ig.state,S)),diffCount:rc,lossyCount:lc};}catch(e4){ingestDiag=null;}}
+  return;}}
  catch(e){if(raw){try{localStorage.setItem(LS_KEY+"_broken",raw);}catch(e2){} loadBroken=true;}}
  S=defaultState();saveState();
 }
@@ -1234,7 +1337,7 @@ function renderSettings(){
  $("syncUrl").value=S.settings.syncUrl||"";
  $("syncToken").value=S.settings.syncToken||"";
  $("syncAuto").checked=S.settings.syncAuto!==false;
- renderSyncStatus();
+ renderSyncStatus();renderIngestDiag();
  /* 固定費リスト */
  var h="";
  S.fixed.forEach(function(fx){
