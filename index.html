@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.8</title>
+<title>家計簿 v0.3.9</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -137,12 +137,12 @@ nav.tabs svg{width:21px;height:21px}
 <body>
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
-  <div class="ttl" id="hTitle">入力</div>
-  <div class="sub" id="hSub">家計簿 v0.3.8（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="ttl" id="hTitle">カレンダー</div>
+  <div class="sub" id="hSub">家計簿 v0.3.9（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
-<section class="view on" id="viewInput">
+<section class="view" id="viewInput">
   <div class="card">
     <div class="seg">
       <button id="segOut" class="on" type="button">支出</button>
@@ -164,7 +164,7 @@ nav.tabs svg{width:21px;height:21px}
 </section>
 
 <!-- カレンダー -->
-<section class="view" id="viewCal">
+<section class="view on" id="viewCal">
   <div class="fcCard" id="fcCard">
     <div class="fcHead" id="fcHead">
       <span class="fcT" id="fcTitle">次の給料日までの予測</span>
@@ -304,8 +304,8 @@ nav.tabs svg{width:21px;height:21px}
 </section>
 
 <nav class="tabs">
-  <button id="tabInput" class="on" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>入力</button>
-  <button id="tabCal" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>カレンダー</button>
+  <button id="tabInput" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>入力</button>
+  <button id="tabCal" class="on" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>カレンダー</button>
   <button id="tabGraph" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12A9 9 0 1112 3v9h9z"/><path d="M15 2.5A9 9 0 0121.5 9H15z"/></svg>グラフ</button>
   <button id="tabSet" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.9 2.9l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.2a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.9-2.9l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.2a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.9-2.9l.1.1a1.7 1.7 0 001.9.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.2a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.9 2.9l-.1.1a1.7 1.7 0 00-.3 1.9v0a1.7 1.7 0 001.5 1h.2a2 2 0 110 4h-.2a1.7 1.7 0 00-1.5 1z"/></svg>設定</button>
 </nav>
@@ -616,7 +616,7 @@ function toggleMf(){mfOpen=!mfOpen;renderMonthForecast();}
 function $(id){return document.getElementById(id);}
 var toastTimer=null;
 function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove("show");},1600);}
-var curView="input";
+var curView="cal";
 function showView(v){
  if(v!=="input")returnToDay=null;
  curView=v;
@@ -1454,6 +1454,7 @@ function init(){
    S=defaultState();saveState();generateFixed();
    buildWheel(0);renderSettings();toast("初期化しました");
  });
+ showView("cal");
 }
 if(typeof document!=="undefined"&&document.addEventListener){document.addEventListener("DOMContentLoaded",init);}
 /* 最新版チェック: 自分の版とサーバー側の版が違えば一度だけ読み直す */
