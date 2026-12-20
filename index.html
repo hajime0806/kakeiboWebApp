@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.9</title>
+<title>家計簿 v0.3.10</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -138,7 +138,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.9（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.10（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -168,9 +168,9 @@ nav.tabs svg{width:21px;height:21px}
   <div class="fcCard" id="fcCard">
     <div class="fcHead" id="fcHead">
       <span class="fcT" id="fcTitle">次の給料日までの予測</span>
-      <span><span class="fcHeadAmt" id="fcHeadAmt">―</span> <span class="fcChev" id="fcChev">▾</span></span>
+      <span><span class="fcHeadAmt" id="fcHeadAmt">―</span> <span class="fcChev" id="fcChev">▸</span></span>
     </div>
-    <div id="fcBody">
+    <div id="fcBody" style="display:none">
       <div class="fcTop"><div class="fcMain" id="fcMain">―</div><div class="fcDiff" id="fcDiff"><div class="fcDiffL" id="fcDiffL">見込み</div><div class="fcDiffA" id="fcDiffA">―</div></div></div>
       <div class="fcList">
       <div class="fcLi"><span class="fcLiL" id="fcStartL">開始残高</span><span class="fcLiA" id="fcStart">―</span></div>
@@ -315,6 +315,7 @@ nav.tabs svg{width:21px;height:21px}
 "use strict";
 /* ===== 定数 ===== */
 var LS_KEY="kakeiboV01";
+var loadBroken=false;
 var DEFAULT_CATS_OUT=["食費","日用品","交通費","衣服","美容院","病院","薬代","立替","家賃","貯金","投資","サブスク","娯楽","旅行","その他"];
 var DEFAULT_CATS_IN=["給料","年金","その他","立替","繰越","フリマ","投資取り崩し"];
 function seedFixed(){return [];}
@@ -343,8 +344,24 @@ function roundRec(type,cat,actual){
 }
 /* ===== 状態 ===== */
 var S;
+function normalizeState(st){
+ if(!st||typeof st!=="object")return defaultState();
+ if(!Array.isArray(st.entries))st.entries=[];
+ if(!Array.isArray(st.fixed))st.fixed=[];
+ if(!st.fixedGen||typeof st.fixedGen!=="object"||Array.isArray(st.fixedGen))st.fixedGen={};
+ if(!st.settings||typeof st.settings!=="object")st.settings={};
+ if(typeof st.settings.openingBalance!=="number")st.settings.openingBalance=0;
+ if(typeof st.settings.payday!=="number")st.settings.payday=15;
+ if(typeof st.settings.foodPerDay!=="number")st.settings.foodPerDay=3000;
+ if(!Array.isArray(st.catsOut)||!st.catsOut.length)st.catsOut=DEFAULT_CATS_OUT.slice();
+ if(!Array.isArray(st.catsIn)||!st.catsIn.length)st.catsIn=DEFAULT_CATS_IN.slice();
+ if(!st.snaps||typeof st.snaps!=="object"||Array.isArray(st.snaps))st.snaps={};
+ return st;
+}
 function loadState(){
- try{var raw=localStorage.getItem(LS_KEY);if(raw){S=JSON.parse(raw);return;}}catch(e){}
+ var raw=null;
+ try{raw=localStorage.getItem(LS_KEY);if(raw){S=normalizeState(JSON.parse(raw));return;}}
+ catch(e){if(raw){try{localStorage.setItem(LS_KEY+"_broken",raw);}catch(e2){} loadBroken=true;}}
  S=defaultState();saveState();
 }
 function saveState(){_foodCycCache={};try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} try{scheduleSync();}catch(e){}}
@@ -417,6 +434,10 @@ function generateFixed(){
    }
  }
  if(changed)saveState();
+}
+function onVisibleAgain(){
+ generateFixed();
+ if(curView==="cal")renderCal();else if(curView==="graph")renderGraph();else if(curView==="set")renderSettings();
 }
 /* ===== 資金繰り予測 ===== */
 function nextPaydayStr(fromStr){
@@ -885,7 +906,7 @@ function renderForecast(){
  $("fcChev").textContent=fcOpen?"▾":"▸";
  $("fcCycleBtn").textContent=fcShowPrev?"今の周期":"前の周期";
 }
-var fcOpen=true;
+var fcOpen=false;
 function toggleFc(){fcOpen=!fcOpen;renderForecast();}
 function renderCal(){
  renderForecast();
@@ -1345,8 +1366,7 @@ function syncRestore(){
    if(!j.state){toast("クラウドにバックアップがありません");return;}
    if(!confirm("クラウドのバックアップ（"+(j.at||"")+"）で復元します。今の端末のデータは置き換わります。よろしいですか？"))return;
    var keepUrl=S.settings.syncUrl,keepToken=S.settings.syncToken,keepAuto=S.settings.syncAuto;
-   S=j.state;
-   if(!S.settings)S.settings={};
+   S=normalizeState(j.state);
    S.settings.syncUrl=keepUrl;S.settings.syncToken=keepToken;S.settings.syncAuto=keepAuto;
    saveState();
    location.reload();
@@ -1356,6 +1376,7 @@ function syncRestore(){
 /* ===== 初期化 ===== */
 function init(){
  loadState();generateFixed();
+ if(loadBroken)toast("保存データが読めなかったため、元のデータを退避して初期化しました");
  var now=new Date();calY=now.getFullYear();calM=now.getMonth();gY=calY;gM=calM;
  gMode=(S.settings.graphMode==="month")?"month":"cycle";
  gCycleStart=cycleStartOf(todayStr());
@@ -1368,6 +1389,7 @@ function init(){
  $("btnDelete").addEventListener("click",deleteEntry);
  $("btnCancelEdit").addEventListener("click",cancelEdit);
  $("tabInput").addEventListener("click",function(){showView("input");});
+ document.addEventListener("visibilitychange",function(){if(!document.hidden)onVisibleAgain();});
  $("tabCal").addEventListener("click",navCalTap);
  $("tabGraph").addEventListener("click",function(){showView("graph");});
  $("tabSet").addEventListener("click",function(){showView("set");});
@@ -1444,7 +1466,7 @@ function init(){
    try{
      var obj=JSON.parse($("ioBox").value);
      if(!obj.entries||!obj.settings)throw new Error("bad");
-     S=obj;saveState();generateFixed();buildWheel(0);renderSettings();toast("復元しました");
+     S=normalizeState(obj);saveState();generateFixed();buildWheel(0);renderSettings();toast("復元しました");
    }catch(e){toast("JSONの読み込みに失敗しました");}
  });
  $("btnReset").addEventListener("click",function(){
