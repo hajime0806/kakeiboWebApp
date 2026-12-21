@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.18</title>
+<title>家計簿 v0.3.19</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -145,7 +145,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.18（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.19（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -496,6 +496,9 @@ function normalizeState(st){
 }
 function loadState(){
  loadStateCore();
+ syncOpenFlags();
+}
+function syncOpenFlags(){
  fcOpen=!!(S.settings&&S.settings.fcOpen===true);
  mfOpen=!!(S.settings&&S.settings.mfOpen===true);
 }
@@ -525,9 +528,9 @@ function setSaveFailed(f){
 }
 function saveState(){
   _foodCycCache={};
-  var failed=false;
+  var failed=false,nonFinite=false;
   try{
-    if(hasNonFinite(S)){failed=true;}
+    if(hasNonFinite(S)){failed=true;nonFinite=true;}
     else{
       var str=JSON.stringify(S);
       localStorage.setItem(LS_KEY,str);
@@ -535,7 +538,7 @@ function saveState(){
     }
   }catch(e){failed=true;}
   setSaveFailed(failed);
-  try{if(typeof persistBlocked==="undefined"||!persistBlocked)scheduleSync();}catch(e){}
+  try{if(!nonFinite&&(typeof persistBlocked==="undefined"||!persistBlocked))scheduleSync();}catch(e){}
 }
 function balanceUpTo(dateStr){
  var b=S.settings.openingBalance||0;
@@ -1696,6 +1699,9 @@ function maybeSyncBackup(manual){
  return syncBackup(manual);
 }
 function syncBackup(manual){
+ var nf=false;
+ try{nf=hasNonFinite(S);}catch(e){nf=false;}
+ if(nf){var m0=syncMeta();m0.lastStatus="失敗";saveSyncMeta(m0);renderSyncStatus();if(manual)toast("バックアップに失敗しました");return Promise.resolve(false);}
  var raw=JSON.stringify(S);
  return fetch(S.settings.syncUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:S.settings.syncToken,action:"backup",at:new Date().toISOString(),state:S})})
  .then(function(r){return r.json();})
@@ -1716,7 +1722,9 @@ function syncRestore(){
    var ig=ingest(j.state);
    if(!ig.ok){toast("復元データの形が正しくないため、復元を中止しました");return;}
    S=keepDeviceSettings(ig.state,S);
+   syncOpenFlags();
    saveState();
+   if(saveFailed){toast("復元しましたが保存に失敗しました。再読み込みしないでください");return;}
    location.reload();
  }).catch(function(){toast("復元データの取得に失敗しました");});
 }
@@ -1824,14 +1832,15 @@ function init(){
      if(!ig.ok)throw new Error("bad");
      var lc2=0;for(var ii=0;ii<ig.repairs.length;ii++)if(ig.repairs[ii].lossy)lc2++;
      if(lc2>0&&!confirm("貼り付けたデータに、現在の形に直す修復が "+ig.repairs.length+" 件（うちデータを捨てる修復が "+lc2+" 件）あります。そのまま復元しますか？"))return;
-     S=ig.state;saveState();generateFixed();buildWheel(0);renderSettings();toast("復元しました");
+     S=ig.state;syncOpenFlags();saveState();generateFixed();buildWheel(0);renderSettings();
+     if(saveFailed)toast("復元しましたが保存に失敗しました");else toast("復元しました");
    }catch(e){toast("JSONの読み込みに失敗しました");}
  });
  $("btnReset").addEventListener("click",function(){
    if(!confirm("全データを消して初期状態に戻しますか？"))return;
    if(!confirm("本当に初期化しますか？この操作は戻せません"))return;
    try{localStorage.removeItem(LS_KEY);}catch(e){}
-   S=defaultState();saveState();generateFixed();
+   S=defaultState();syncOpenFlags();saveState();generateFixed();
    buildWheel(0);renderSettings();toast("初期化しました");
  });
  showView("cal");
