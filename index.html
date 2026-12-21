@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.15</title>
+<title>家計簿 v0.3.16</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -91,6 +91,14 @@ table.cal td.sel{outline:2px solid var(--blue);outline-offset:-2px;background:#1
 .fcCard .fcHead{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
 .fcCard .fcHeadAmt{font-size:15px;font-weight:700;white-space:nowrap}
 .fcCard .fcChev{font-size:20px;opacity:.9;padding:6px 10px;cursor:pointer}
+#fcBody{overflow:hidden;max-height:0;opacity:0;transition:max-height .6s ease,opacity .6s ease}
+.fcNowOnly{margin-top:10px;display:none}
+.fcNowOnly .fcNowL{font-size:12px;opacity:.85}
+.fcNowOnly .fcNowA{font-size:27px;font-weight:800;margin-top:2px}
+.calView{overflow:hidden}
+.calTrack{display:flex}
+.calTrack.anim{transition:transform .38s ease}
+.calPanel{flex:0 0 100%;min-width:0}
 .backBtn{font-size:12px;color:#8fb0ff;background:#232838;margin-left:6px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer;float:right}
 table.cal .dIn{color:var(--inblue);font-size:10px;text-align:right;display:block}
 table.cal .dOut{color:var(--red);font-size:10px;text-align:right;display:block}
@@ -142,7 +150,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.15（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.16（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -174,7 +182,8 @@ nav.tabs svg{width:21px;height:21px}
       <span class="fcT" id="fcTitle">次の給料日までの予測</span>
       <span><span class="fcHeadAmt" id="fcHeadAmt">―</span> <span class="fcChev" id="fcChev">▸</span></span>
     </div>
-    <div id="fcBody" style="display:none">
+    <div class="fcNowOnly" id="fcNowOnly"><div class="fcNowL" id="fcNowOnlyL">現在残高</div><div class="fcNowA" id="fcNowOnlyAmt">―</div></div>
+    <div id="fcBody">
       <div class="fcTop"><div class="fcMain" id="fcMain">―</div><div class="fcDiff" id="fcDiff"><div class="fcDiffL" id="fcDiffL">見込み</div><div class="fcDiffA" id="fcDiffA">―</div></div></div>
       <div class="fcList">
       <div class="fcLi"><span class="fcLiL" id="fcStartL">開始残高</span><span class="fcLiA" id="fcStart">―</span></div>
@@ -228,6 +237,7 @@ nav.tabs svg{width:21px;height:21px}
       <div class="mTitleWrap"><div class="mTtl" id="mTitle">―</div><input type="date" id="jumpDate"></div>
       <button id="mNext" type="button">›</button>
     </div>
+    <div class="calView" id="calView"><div class="calTrack" id="calTrack"><div class="calPanel" id="calPanel">
     <table class="cal"><thead><tr>
       <th class="sun">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="sat">土</th>
     </tr></thead><tbody id="calBody"></tbody></table>
@@ -237,6 +247,7 @@ nav.tabs svg{width:21px;height:21px}
       <div><div class="sLab">合計</div><div class="sVal" id="sumNet">0</div></div>
     </div>
     <div class="small" style="text-align:right;padding-top:5px">単位：万円（100円未満は切り捨て）／収入・支出は固定の予定込み</div>
+    </div></div></div>
   </div>
   <div id="dayList"></div>
 </section>
@@ -490,6 +501,10 @@ function normalizeState(st){
  return st;
 }
 function loadState(){
+ loadStateCore();
+ fcOpen=!!(S.settings&&S.settings.fcOpen===true);
+}
+function loadStateCore(){
  var raw=null;
  try{raw=localStorage.getItem(LS_KEY);if(raw){var ig=ingest(JSON.parse(raw));
   if(ig.ok){S=ig.state;var lc=0;for(var ri=0;ri<ig.repairs.length;ri++)if(ig.repairs[ri].lossy)lc++;
@@ -1156,13 +1171,53 @@ function renderForecast(){
    }
  }
  $("fcHeadAmt").textContent=fmt(f.final)+" 円";
- $("fcBody").style.display=fcOpen?"block":"none";
- $("fcHeadAmt").style.display=fcOpen?"none":"";
+ var showNowOnly=(!fcOpen&&!got.ended&&!!f.isCur);
+ $("fcNowOnly").style.display=showNowOnly?"block":"none";
+ if(showNowOnly)$("fcNowOnlyAmt").textContent=fmt(f.now)+" 円";
+ $("fcHeadAmt").style.display=(fcOpen||showNowOnly)?"none":"";
+ /* 開閉アニメーション（見た目だけ）。初回描画は transition を一時無効化して即時反映 */
+ var fb=$("fcBody");
+ var firstFc=!fcRendered;
+ if(firstFc)fb.style.transition="none";
+ if(fcOpen){
+   var sh=fb.scrollHeight;
+   fb.style.maxHeight=sh>0?(sh+"px"):"none";
+   fb.style.opacity="1";
+ }else{
+   fb.style.maxHeight="0";
+   fb.style.opacity="0";
+ }
+ if(firstFc){void fb.offsetHeight;fb.style.transition="";fcRendered=true;}
  $("fcChev").textContent=fcOpen?"▾":"▸";
  $("fcCycleBtn").textContent=fcShowPrev?"今の周期":"前の周期";
 }
-var fcOpen=false;
-function toggleFc(){fcOpen=!fcOpen;renderForecast();}
+var fcOpen=false,fcRendered=false;
+function toggleFc(){
+ fcOpen=!fcOpen;
+ S.settings.fcOpen=fcOpen;
+ saveState();
+ renderForecast();
+}
+/* 周期切り替え等のフェード（見た目だけ）。fn は必ず実行される */
+var _fadeBusy=false;
+function fadeSwap(els,fn){
+ var list=[];
+ if(els){for(var i=0;i<els.length;i++){if(els[i])list.push(els[i]);}}
+ if(!list.length||_fadeBusy){fn();return;}
+ _fadeBusy=true;
+ var j;
+ for(j=0;j<list.length;j++){list[j].style.transition="opacity .1s ease";list[j].style.opacity="0";}
+ setTimeout(function(){
+   try{fn();}
+   finally{
+     for(var k=0;k<list.length;k++){list[k].style.opacity="1";}
+     setTimeout(function(){
+       for(var m2=0;m2<list.length;m2++){list[m2].style.transition="";list[m2].style.opacity="";}
+       _fadeBusy=false;
+     },110);
+   }
+ },110);
+}
 function renderCal(){
  renderForecast();
  renderMonthForecast();
@@ -1312,13 +1367,49 @@ function navCalTap(){
  else lastNavCalTap=now;
 }
 /* ===== スワイプ ===== */
+var calAnimCleanup=null;
 function moveMonth(delta){
+ if(calAnimCleanup)calAnimCleanup();
  fcShowPrev=false;
  selDay=null;
+ var view=$("calView"),track=$("calTrack"),panel=$("calPanel");
+ var clone=null;
+ try{
+   if(view&&track&&panel&&typeof panel.cloneNode==="function"){
+     clone=panel.cloneNode(true);
+     if(clone.removeAttribute)clone.removeAttribute("id");
+     var ids=clone.querySelectorAll("[id]");
+     for(var i=0;i<ids.length;i++)ids[i].removeAttribute("id");
+   }
+ }catch(e0){clone=null;}
  calM+=delta;
  if(calM<0){calM=11;calY--;}
  if(calM>11){calM=0;calY++;}
  renderCal();
+ if(!clone)return;
+ var done=false,timer=null;
+ function onEnd(ev){if(ev&&ev.target===track&&ev.propertyName==="transform")cleanup();}
+ function cleanup(){
+   if(done)return;
+   done=true;
+   if(timer)clearTimeout(timer);
+   try{track.removeEventListener("transitionend",onEnd);}catch(e1){}
+   if(clone.parentNode)clone.parentNode.removeChild(clone);
+   track.classList.remove("anim");
+   track.style.transform="";
+   if(calAnimCleanup===cleanup)calAnimCleanup=null;
+ }
+ try{
+   calAnimCleanup=cleanup;
+   if(delta>0){track.insertBefore(clone,panel);track.style.transform="translateX(0)";}
+   else{track.appendChild(clone);track.style.transform="translateX(-100%)";}
+   track.classList.remove("anim");
+   void track.offsetWidth;
+   track.classList.add("anim");
+   track.style.transform=(delta>0)?"translateX(-100%)":"translateX(0)";
+   track.addEventListener("transitionend",onEnd);
+   timer=setTimeout(cleanup,450);
+ }catch(e2){cleanup();}
 }
 function swipeBind(el,fn){
  var sx=null,sy=null;
@@ -1655,7 +1746,7 @@ function init(){
  $("mNext").addEventListener("click",function(){moveMonth(1);});
  swipeBind($("calCard"),function(dir){moveMonth(dir);});
  $("jumpDate").addEventListener("change",function(){if(this.value)jumpTo(this.value);});
- $("fcCycleBtn").addEventListener("click",function(e){e.stopPropagation();fcShowPrev=!fcShowPrev;renderForecast();});
+ $("fcCycleBtn").addEventListener("click",function(e){e.stopPropagation();fadeSwap([$("fcCard")],function(){fcShowPrev=!fcShowPrev;renderForecast();});});
  swipeBind($("dayList"),function(dir){
    if(!selDay)return;
    var nd=addDays(selDay,dir);
@@ -1663,19 +1754,25 @@ function init(){
    renderCal();
  });
  $("gPrev").addEventListener("click",function(){
-   if(gMode==="month"){gM--;if(gM<0){gM=11;gY--;}}
-   else{var d=parseD(gCycleStart||cycleStartOf(todayStr()));var y=d.getFullYear(),m=d.getMonth()-1;if(m<0){m=11;y--;}gCycleStart=paydayInMonth(y,m);}
-   renderGraph();
+   fadeSwap([$("graphBody"),$("gTitle")],function(){
+     if(gMode==="month"){gM--;if(gM<0){gM=11;gY--;}}
+     else{var d=parseD(gCycleStart||cycleStartOf(todayStr()));var y=d.getFullYear(),m=d.getMonth()-1;if(m<0){m=11;y--;}gCycleStart=paydayInMonth(y,m);}
+     renderGraph();
+   });
  });
  $("gNext").addEventListener("click",function(){
-   if(gMode==="month"){gM++;if(gM>11){gM=0;gY++;}}
-   else{var d=parseD(gCycleStart||cycleStartOf(todayStr()));var y=d.getFullYear(),m=d.getMonth()+1;if(m>11){m=0;y++;}gCycleStart=paydayInMonth(y,m);}
-   renderGraph();
+   fadeSwap([$("graphBody"),$("gTitle")],function(){
+     if(gMode==="month"){gM++;if(gM>11){gM=0;gY++;}}
+     else{var d=parseD(gCycleStart||cycleStartOf(todayStr()));var y=d.getFullYear(),m=d.getMonth()+1;if(m>11){m=0;y++;}gCycleStart=paydayInMonth(y,m);}
+     renderGraph();
+   });
  });
  $("gTitle").addEventListener("click",function(){
-   if(gMode==="cycle"){gMode="month";var n2=new Date();gY=n2.getFullYear();gM=n2.getMonth();}
-   else{gMode="cycle";gCycleStart=cycleStartOf(todayStr());}
-   S.settings.graphMode=gMode;saveState();renderGraph();
+   fadeSwap([$("graphBody"),$("gTitle")],function(){
+     if(gMode==="cycle"){gMode="month";var n2=new Date();gY=n2.getFullYear();gM=n2.getMonth();}
+     else{gMode="cycle";gCycleStart=cycleStartOf(todayStr());}
+     S.settings.graphMode=gMode;saveState();renderGraph();
+   });
  });
  $("gSegOut").addEventListener("click",function(){gType="out";renderGraph();});
  $("gSegIn").addEventListener("click",function(){gType="in";renderGraph();});
