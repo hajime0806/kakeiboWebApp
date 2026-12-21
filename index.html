@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.14</title>
+<title>家計簿 v0.3.15</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -134,13 +134,15 @@ nav.tabs svg{width:21px;height:21px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:rgba(30,30,40,.92);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;z-index:50;pointer-events:none}
 .toast.show{opacity:1}
 .small{font-size:12px;color:var(--mut)}
+#saveFailBanner{display:none;position:fixed;top:0;left:0;right:0;z-index:60;background:#0b2a5b;color:#fff;text-align:center;padding:10px 14px;font-size:14px}
 </style>
 </head>
 <body>
+<div id="saveFailBanner">保存に失敗しました。もう一度操作してください。直らない場合は再読み込みしないでください</div>
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.14（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.15（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -334,6 +336,7 @@ nav.tabs svg{width:21px;height:21px}
 /* ===== 定数 ===== */
 var LS_KEY="kakeiboV01";
 var loadBroken=false;
+var saveFailed=false;
 var DEFAULT_CATS_OUT=["食費","日用品","交通費","衣服","美容院","病院","薬代","立替","家賃","貯金","投資","サブスク","娯楽","旅行","その他"];
 var DEFAULT_CATS_IN=["給料","年金","その他","立替","繰越","フリマ","投資取り崩し"];
 function seedFixed(){return [];}
@@ -498,7 +501,32 @@ function loadState(){
  catch(e){if(raw){try{localStorage.setItem(LS_KEY+"_broken",raw);}catch(e2){} loadBroken=true;}}
  S=defaultState();saveState();
 }
-function saveState(){_foodCycCache={};try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} try{scheduleSync();}catch(e){}}
+function hasNonFinite(v){
+  if(typeof v==="number")return !isFinite(v);
+  if(v&&typeof v==="object"){
+    for(var k in v){if(Object.prototype.hasOwnProperty.call(v,k)&&hasNonFinite(v[k]))return true;}
+  }
+  return false;
+}
+function setSaveFailed(f){
+  if(f===saveFailed)return;
+  saveFailed=f;
+  try{var b=document.getElementById("saveFailBanner");if(b)b.style.display=f?"block":"none";}catch(e){}
+}
+function saveState(){
+  _foodCycCache={};
+  var failed=false;
+  try{
+    if(hasNonFinite(S)){failed=true;}
+    else{
+      var str=JSON.stringify(S);
+      localStorage.setItem(LS_KEY,str);
+      if(localStorage.getItem(LS_KEY)!==str)failed=true;
+    }
+  }catch(e){failed=true;}
+  setSaveFailed(failed);
+  try{if(typeof persistBlocked==="undefined"||!persistBlocked)scheduleSync();}catch(e){}
+}
 function balanceUpTo(dateStr){
  var b=S.settings.openingBalance||0;
  for(var i=0;i<S.entries.length;i++){var e=S.entries[i];if(e.date<=dateStr){b+=(e.type==="in"?e.amount:-e.amount);}}
