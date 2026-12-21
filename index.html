@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.19</title>
+<title>家計簿 v0.3.20</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -145,7 +145,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.19（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.20（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -518,6 +518,13 @@ function hasNonFinite(v){
   if(typeof v==="number")return !isFinite(v);
   if(v&&typeof v==="object"){
     for(var k in v){if(Object.prototype.hasOwnProperty.call(v,k)&&hasNonFinite(v[k]))return true;}
+  }
+  return false;
+}
+function containsNull(v){
+  if(v===null)return true;
+  if(v&&typeof v==="object"){
+    for(var k in v){if(Object.prototype.hasOwnProperty.call(v,k)&&containsNull(v[k]))return true;}
   }
   return false;
 }
@@ -1827,6 +1834,7 @@ function init(){
  $("btnImport").addEventListener("click",function(){
    try{
      var obj=JSON.parse($("ioBox").value);
+     if(containsNull(obj))throw new Error("bad");
      if(!Array.isArray(obj.entries)||!_isPlain(obj.settings))throw new Error("bad");
      var ig=ingest(obj);
      if(!ig.ok)throw new Error("bad");
