@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.22</title>
+<title>家計簿 v0.3.23</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -31,7 +31,7 @@ header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .amtNote{font-size:12px;color:var(--mut);text-align:right;padding:0 6px 6px;min-height:16px}
 .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 4px}
 .pad button{border:1px solid var(--line);background:#1d2231;border-radius:10px;padding:13px 0;font-size:19px;font-weight:600;color:var(--ink);transition:transform .3s ease,filter .3s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-.pad button:active{filter:brightness(1.8);transform:scale(1.08);position:relative;z-index:2;transition:transform .12s ease-out,filter .12s ease-out}
+.pad button.pressed{filter:brightness(1.8);transform:scale(1.08);position:relative;z-index:2;transition:transform .12s ease-out,filter .12s ease-out}
 .pad button.util{color:var(--blue);font-size:16px}
 .pad button.eq{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
 .wheelWrap{position:relative;margin:8px 0}
@@ -146,7 +146,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.22（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.23（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -1084,6 +1084,11 @@ function buildPad(){
    if(k==="=")b.className="eq";
    else if(k==="⌫"||k==="C"||k==="%"||OP_KEY[k])b.className="util";
    b.addEventListener("click",function(){calcKey(k);});
+   // 押下の見た目は JS 駆動（iOS ホーム画面アプリで :active が効かないため）。計算は click のまま
+   b.addEventListener("pointerdown",function(e){if(e.button===0)b.classList.add("pressed");});
+   ["pointerup","pointercancel","pointerleave"].forEach(function(t){
+     b.addEventListener(t,function(){b.classList.remove("pressed");});
+   });
    pad.appendChild(b);
  });
 }
@@ -1920,7 +1925,11 @@ function init(){
  $("btnDelete").addEventListener("click",deleteEntry);
  $("btnCancelEdit").addEventListener("click",cancelEdit);
  $("tabInput").addEventListener("click",function(){showView("input");});
- document.addEventListener("visibilitychange",function(){if(!document.hidden)onVisibleAgain();});
+ document.addEventListener("visibilitychange",function(){
+   // 背景に回って pointercancel が届かない場合の保険（押下表示の取り残し防止）
+   if(document.hidden)document.querySelectorAll(".pad button.pressed").forEach(function(x){x.classList.remove("pressed");});
+   if(!document.hidden)onVisibleAgain();
+ });
  $("tabCal").addEventListener("click",navCalTap);
  $("tabGraph").addEventListener("click",function(){showView("graph");});
  $("tabSet").addEventListener("click",function(){showView("set");});
