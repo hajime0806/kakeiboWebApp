@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.20</title>
+<title>家計簿 v0.3.21</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -33,6 +33,8 @@ header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .pad button{border:1px solid var(--line);background:#1d2231;border-radius:10px;padding:13px 0;font-size:19px;font-weight:600;color:var(--ink)}
 .pad button:active{background:#262c40}
 .pad button.util{color:var(--blue);font-size:16px}
+.pad button.eq{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+.pad button.eq:active{background:var(--blue-d)}
 .wheelWrap{position:relative;margin:8px 0}
 .wheel{height:132px;overflow-y:auto;scroll-snap-type:y mandatory;border-top:1px solid var(--line);border-bottom:1px solid var(--line);scrollbar-width:none}
 .wheel::-webkit-scrollbar{display:none}
@@ -145,7 +147,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.20（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.21（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -884,6 +886,13 @@ function showView(v){
 }
 /* ===== 入力 ===== */
 var inType="out",amtStr="",selCatIdx=0,editingId=null;
+/* 金額キーパッドの計算機状態（v0.3.21・式を待って演算）。amtStr=入力中の文字列、
+   calcTokens=確定済みの式（数値文字列と演算子 + - * / が交互。常に演算子で終わるか空）、
+   calcFresh=「＝」の結果が amtStr に出ている状態、calcExpr=その結果を出した式の表示、
+   calcErr=0除算（「未定義」表示）。この間も式（calcTokens）と入力（amtStr）は保持し、数字キーかCで復帰 */
+var calcTokens=[],calcFresh=false,calcExpr="",calcErr=false;
+var OP_SYM={"+":"＋","-":"−","*":"×","/":"÷"};
+var OP_KEY={"÷":"/","×":"*","−":"-","+":"+"};
 var returnToDay=null;
 function addForDay(ds){
  exitEdit();
@@ -899,31 +908,183 @@ function setType(t){
  $("segIn").classList.toggle("on",t==="in");
  buildWheel(0);updAmt();
 }
+/* 数字文字列（"-5" "10.5" "5." など）を桁区切りで表示用にする */
+function dispNum(s){
+ if(/e/i.test(s)){var q=numStr(Number(s));if(q===null)return s;s=q;}
+ var neg=s.charAt(0)==="-";var t=neg?s.slice(1):s;
+ var p=t.split(".");
+ var out=(p[0]||"0").replace(/\B(?=(\d{3})+(?!\d))/g,",");
+ if(p.length>1)out+="."+p[1];
+ return (neg?"-":"")+out;
+}
+/* 数値→文字列を1か所に集約（指数表記を出さない）。非有限数は null（呼び出し側でエラー扱い）。
+   小数は10桁まで（1e-7 → "0.0000001"）。1e21 以上は整数なので BigInt で桁を全部出す */
+function numStr(x){
+ if(typeof x!=="number"||!isFinite(x))return null;
+ var s;
+ if(Math.abs(x)>=1e21)s=BigInt(x).toString();
+ else s=x.toFixed(10).replace(/\.?0+$/,"");
+ return (s==="-0"||s==="")?"0":s;
+}
+/* 丸め：有効12桁に揃えてから四捨五入（x.5 の浮動小数誤差で切り捨てにならないように） */
+function calcRound(x){return Math.round(parseFloat(x.toPrecision(12)));}
+/* 入力中の文字列（"5." など）を式用の数値文字列にする */
+function numTok(s){var q=numStr(parseFloat(s));return q===null?"0":q;}
+/* 式トークン列を「200 ＋ 300 ×」の形の表示文字列にする */
+function listText(t){
+ return t.map(function(x){return OP_SYM[x]?OP_SYM[x]:dispNum(x);}).join(" ");
+}
 function updAmt(){
- var v=amtStr?parseInt(amtStr,10):0;
- $("amtVal").textContent=fmt(v);
+ if(calcErr){
+   $("amtVal").textContent="未定義";
+   $("amtNote").textContent=listText(calcTokens.concat(amtStr!==""?[amtStr]:[]));
+   return;
+ }
+ var n=calcTokens.length;
+ if(amtStr!=="")$("amtVal").textContent=dispNum(amtStr);
+ else if(n>0){
+   /* 演算子の直後・Cで入力中の数値を消した直後は 0 に落とさず、直前の数値と演算子を出す */
+   $("amtVal").textContent=dispNum(calcTokens[n-2])+" "+OP_SYM[calcTokens[n-1]];
+ }else $("amtVal").textContent="0";
  var note="";
- if(v>0){
-   var rec=roundRec(inType,curCat(),v);
-   if(rec!==v)note="記録額 "+fmt(rec)+" 円（100円切り上げ）";
-   else if(inType==="out"&&((S&&S.settings&&S.settings.noRound)||["立替"]).indexOf(curCat())>=0)note="この分類は実額のまま記録します";
+ if(calcFresh&&calcExpr){
+   note=calcExpr;
+ }else if(n>0){
+   /* 式全体（入力中の数値も末尾に含める）。式がある間は従来の分類注記より優先 */
+   note=listText(calcTokens.concat(amtStr!==""?[amtStr]:[]));
+ }else{
+   var v=amtStr?Math.round(parseFloat(amtStr)):0;
+   if(v>0){
+     var rec=roundRec(inType,curCat(),v);
+     if(rec!==v)note="記録額 "+fmt(rec)+" 円（100円切り上げ）";
+     else if(inType==="out"&&((S&&S.settings&&S.settings.noRound)||["立替"]).indexOf(curCat())>=0)note="この分類は実額のまま記録します";
+   }
  }
  $("amtNote").textContent=note;
 }
+/* ----- 計算機（式を待って演算。× ÷ を先に、次に ＋ −、同順位は左から。丸めは最後に1回） ----- */
+function calcClear(){calcTokens=[];calcFresh=false;calcExpr="";calcErr=false;}
+function calcReset(){amtStr="";calcClear();}
+/* 0除算・非有限数：式と入力は保持したまま「未定義」表示にする */
+function calcFail(){calcErr=true;calcFresh=false;calcExpr="";}
+/* 式（確定済みトークン＋入力中の数値）を数値/演算子の配列にする。式も入力も空なら null。
+   演算子で終わっていて入力が空なら最後の演算子を除く */
+function calcList(){
+ var t=calcTokens.slice();
+ if(amtStr!=="")t.push(numTok(amtStr));
+ else if(t.length)t.pop();
+ return t.length?t:null;
+}
+/* 評価して整数円に四捨五入（最後に1回だけ）。0除算は NaN */
+function calcCompute(t){
+ var nums=[parseFloat(t[0])],ops=[],i;
+ for(i=1;i<t.length;i+=2){ops.push(t[i]);nums.push(parseFloat(t[i+1]));}
+ var n2=[],o2=[],acc=nums[0];
+ for(i=0;i<ops.length;i++){
+   if(ops[i]==="*")acc=acc*nums[i+1];
+   else if(ops[i]==="/"){if(nums[i+1]===0)return NaN;acc=acc/nums[i+1];}
+   else{n2.push(acc);o2.push(ops[i]);acc=nums[i+1];}
+ }
+ n2.push(acc);
+ var r=n2[0];
+ for(i=0;i<o2.length;i++){r=o2[i]==="+"?r+n2[i+1]:r-n2[i+1];}
+ if(!isFinite(r))return NaN;
+ r=calcRound(r);
+ return isFinite(r)?r:NaN;
+}
+function calcDigit(k){
+ if(/e/i.test(amtStr))return;
+ calcErr=false;
+ if(calcFresh){amtStr="";calcFresh=false;calcExpr="";}
+ var s=(amtStr+k).replace(/^0+(?=\d)/,"");
+ var p=s.split(".");
+ if(p[0].length>9)return;
+ if(p.length>1&&p[1].length>2)return;
+ amtStr=s;
+}
+function calcDot(){
+ calcErr=false;
+ if(calcFresh){amtStr="0.";calcFresh=false;calcExpr="";return;}
+ if(amtStr===""){amtStr="0.";return;}
+ if(amtStr.indexOf(".")>=0)return;
+ amtStr+=".";
+}
+function calcOperator(op){
+ if(calcErr)return;
+ if(calcFresh){
+   /* ＝の結果を最初の数値として式を続ける */
+   calcTokens=[amtStr,op];amtStr="";calcFresh=false;calcExpr="";return;
+ }
+ if(amtStr!==""){
+   calcTokens.push(numTok(amtStr),op);amtStr="";
+ }else if(calcTokens.length){
+   calcTokens[calcTokens.length-1]=op;
+ }
+}
+/* ＝：式を評価して結果を amtStr に入れる。0除算なら false */
+function calcEquals(){
+ if(calcErr)return false;
+ if(calcFresh){
+   /* ％で小数になった結果にも、最後の四捨五入を効かせる */
+   var fr=numStr(calcRound(parseFloat(amtStr)));
+   if(fr===null){calcFail();return false;}
+   if(fr!==amtStr){amtStr=fr;calcExpr="";}
+   return true;
+ }
+ var t=calcList();
+ if(!t)return true;
+ var r=calcCompute(t);
+ var rs=(r===r)?numStr(r):null;
+ if(rs===null){calcFail();return false;}
+ calcExpr=t.length>1?listText(t)+" ＝":"";
+ calcTokens=[];amtStr=rs;calcFresh=true;
+ return true;
+}
+function calcPercent(){
+ if(calcErr||amtStr==="")return;
+ /* 入力中の数値（または ＝ の結果）を100で割る。小数のまま保持。浮動小数の誤差だけ除く */
+ var cur=parseFloat(amtStr);
+ var ps=numStr(parseFloat((cur/100).toPrecision(12)));
+ /* 非ゼロが 0 に潰れる（小数10桁を下回る）時は無視して値を守る */
+ if(ps===null||(ps==="0"&&cur!==0))return;
+ amtStr=ps;
+ calcExpr="";
+}
+function calcBack(){
+ if(calcErr||calcFresh)return;
+ if(amtStr!==""){
+   amtStr=amtStr.slice(0,-1);
+   if(amtStr==="-")amtStr="";
+   return;
+ }
+ if(calcTokens.length){
+   calcTokens.pop();
+   amtStr=calcTokens.length?calcTokens.pop():"";
+ }
+}
+/* C：二段構え。入力中の数値があればそれだけ消す。空なら（または ＝/エラー中は）全部消す */
+function calcClearKey(){
+ if(!calcFresh&&amtStr!==""){amtStr="";calcErr=false;return;}
+ calcReset();
+}
+function calcKey(k){
+ if(k==="C")calcClearKey();
+ else if(k==="⌫")calcBack();
+ else if(k==="%")calcPercent();
+ else if(k==="=")calcEquals();
+ else if(k===".")calcDot();
+ else if(OP_KEY[k])calcOperator(OP_KEY[k]);
+ else calcDigit(k);
+ updAmt();
+}
 function buildPad(){
- var keys=["7","8","9","⌫","4","5","6","C","1","2","3","00","0","000"];
+ var keys=["⌫","C","%","÷","7","8","9","×","4","5","6","−","1","2","3","+","00","0",".","="];
  var pad=$("pad");pad.innerHTML="";
- keys.forEach(function(k,i){
+ keys.forEach(function(k){
    var b=document.createElement("button");b.type="button";b.textContent=k;
-   if(k==="⌫"||k==="C")b.className="util";
-   if(k==="0")b.style.gridColumn="span 2";
-   if(k==="000")b.style.gridColumn="span 2";
-   b.addEventListener("click",function(){
-     if(k==="C")amtStr="";
-     else if(k==="⌫")amtStr=amtStr.slice(0,-1);
-     else{if(amtStr.replace(/^0+/,"").length>=9)return;amtStr=(amtStr+k).replace(/^0+(?=\d)/,"");}
-     updAmt();
-   });
+   if(k==="=")b.className="eq";
+   else if(k==="⌫"||k==="C"||k==="%"||OP_KEY[k])b.className="util";
+   b.addEventListener("click",function(){calcKey(k);});
    pad.appendChild(b);
  });
 }
@@ -956,8 +1117,15 @@ function setWheel(i,smooth){
  updAmt();
 }
 function saveEntry(){
- var v=amtStr?parseInt(amtStr,10):0;
+ /* 式を評価して金額の候補を作る。バリデーションが通るまで式と入力は書き換えない */
+ if(calcErr){updAmt();toast("未定義です。数字キーかCで直してください");return;}
+ var cl=calcList();
+ var cv=cl?calcCompute(cl):0;
+ if(cv!==cv){calcFail();updAmt();toast("未定義です。数字キーかCで直してください");return;}
+ var v=cv;
  if(!v||v<=0){toast("金額を入れてください");return;}
+ amtStr=numStr(v);calcTokens=[];calcFresh=true;calcExpr="";
+ updAmt();
  var date=$("inDate").value||todayStr();
  var cat=curCat();
  var rec=roundRec(inType,cat,v);
@@ -986,10 +1154,10 @@ function saveEntry(){
  if(returnToDay){
    var rd=returnToDay;returnToDay=null;
    selDay=rd;var rdd=parseD(rd);calY=rdd.getFullYear();calM=rdd.getMonth();
-   amtStr="";$("inMemo").value="";updAmt();
+   calcReset();$("inMemo").value="";updAmt();
    showView("cal");return;
  }
- amtStr="";$("inMemo").value="";updAmt();
+ calcReset();$("inMemo").value="";updAmt();
 }
 function exitEdit(){
  editingId=null;
@@ -998,12 +1166,13 @@ function exitEdit(){
  $("btnSave").textContent="保存";
  $("btnDelete").style.display="none";
  $("btnCancelEdit").style.display="none";
- amtStr="";$("inMemo").value="";updAmt();
+ calcReset();$("inMemo").value="";updAmt();
 }
 function editEntry(id){
  var e=null;for(var i=0;i<S.entries.length;i++){if(S.entries[i].id===id)e=S.entries[i];}
  if(!e)return;
  editingId=id;
+ calcClear();
  setType(e.type);
  amtStr=String(e.actual!=null?e.actual:e.amount);
  $("inMemo").value=e.memo||"";
