@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.21</title>
+<title>家計簿 v0.3.22</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -30,11 +30,10 @@ header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .amtDisp small{font-size:15px;color:var(--mut);font-weight:400}
 .amtNote{font-size:12px;color:var(--mut);text-align:right;padding:0 6px 6px;min-height:16px}
 .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 4px}
-.pad button{border:1px solid var(--line);background:#1d2231;border-radius:10px;padding:13px 0;font-size:19px;font-weight:600;color:var(--ink)}
-.pad button:active{background:#262c40}
+.pad button{border:1px solid var(--line);background:#1d2231;border-radius:10px;padding:13px 0;font-size:19px;font-weight:600;color:var(--ink);transition:transform .3s ease,filter .3s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.pad button:active{filter:brightness(1.8);transform:scale(1.08);position:relative;z-index:2;transition:transform .12s ease-out,filter .12s ease-out}
 .pad button.util{color:var(--blue);font-size:16px}
 .pad button.eq{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
-.pad button.eq:active{background:var(--blue-d)}
 .wheelWrap{position:relative;margin:8px 0}
 .wheel{height:132px;overflow-y:auto;scroll-snap-type:y mandatory;border-top:1px solid var(--line);border-bottom:1px solid var(--line);scrollbar-width:none}
 .wheel::-webkit-scrollbar{display:none}
@@ -147,7 +146,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.21（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.22（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
