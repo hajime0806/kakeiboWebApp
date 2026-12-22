@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.23</title>
+<title>家計簿 v0.3.24</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -146,7 +146,7 @@ nav.tabs svg{width:21px;height:21px}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.23（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.24（端末内保存＋スプレッドシート自動バックアップ）</div>
 </header>
 
 <!-- 入力 -->
@@ -1933,8 +1933,9 @@ function init(){
  $("tabCal").addEventListener("click",navCalTap);
  $("tabGraph").addEventListener("click",function(){showView("graph");});
  $("tabSet").addEventListener("click",function(){showView("set");});
- $("mfHead").addEventListener("click",toggleMf);
- $("fcHead").addEventListener("click",toggleFc);
+ /* v0.3.24: 開閉はカード全体で受ける（前の周期ボタンは stopPropagation 済みで閉じる対象外） */
+ $("mfCard").addEventListener("click",toggleMf);
+ $("fcCard").addEventListener("click",toggleFc);
  $("mPrev").addEventListener("click",function(){moveMonth(-1);});
  $("mNext").addEventListener("click",function(){moveMonth(1);});
  swipeBind($("calCard"),function(dir){moveMonth(dir);});
