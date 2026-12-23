@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.26</title>
+<title>家計簿 v0.3.27</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -41,9 +41,12 @@ header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .wheelItem{height:44px;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;font-size:18px;color:#5c6478}
 .wheelItem.sel{color:var(--ink);font-weight:700;font-size:20px}
 .wheelBand{position:absolute;left:0;right:0;top:44px;height:44px;background:rgba(120,150,255,.12);pointer-events:none;border-radius:6px}
-.fRow{display:flex;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line)}
-.fRow label{width:64px;font-size:14px;color:#aab4c8;flex:none}
-.fRow input[type=text],.fRow input[type=date],.fRow input[type=number],.fRow select{flex:1;border:0;font-size:16px;padding:6px 2px;background:transparent;color:var(--ink);min-width:0}
+/* v0.3.27: 値の芯合わせ。3列グリッド（左72px｜値 1fr｜右72px）で値の欄を行の中央に置き、値を欄の中央に寄せる＝値の中心が画面の芯（食費ボタン・保存ボタンと同じ軸） */
+.fRow{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;align-items:center;gap:0;padding:9px 2px;border-bottom:1px solid var(--line)}
+.fRow label{width:64px;font-size:14px;color:#aab4c8}
+.fRow input[type=text],.fRow input[type=date],.fRow input[type=number],.fRow select{width:100%;box-sizing:border-box;border:0;font-size:16px;padding:6px 2px;background:transparent;color:var(--ink);min-width:0;text-align:center;text-align-last:center}
+.fRow input[type=date]::-webkit-date-and-time-value{text-align:center}
+.fRow.fRowChk{display:flex;gap:8px}
 .saveBtn{display:block;width:100%;border:0;background:var(--blue);color:#fff;font-size:18px;font-weight:700;border-radius:999px;padding:15px 0;margin:14px 0 4px}
 .saveBtn:active{background:var(--blue-d)}
 .delBtn{display:block;width:100%;border:1px solid #6e3a3a;background:#1d2231;color:var(--red);font-size:15px;border-radius:999px;padding:11px 0;margin:8px 0 0}
@@ -174,7 +177,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.26（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.27（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -343,7 +346,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
   <div class="card">
     <div class="fRow"><label>同期URL</label><input type="text" id="syncUrl" placeholder="GASのウェブアプリURL"></div>
     <div class="fRow"><label>合言葉</label><input type="text" id="syncToken" placeholder="GASと同じ合言葉"></div>
-    <div class="fRow"><label>自動</label><input type="checkbox" id="syncAuto" style="width:22px;height:22px"></div>
+    <div class="fRow fRowChk"><label>自動</label><input type="checkbox" id="syncAuto" style="width:22px;height:22px"></div>
     <div class="small" id="syncStatus">未設定です</div>
     <div class="small" id="ingestDiag"></div>
     <button class="btn" id="btnSyncNow" type="button">今すぐバックアップ</button>
@@ -1854,11 +1857,12 @@ function fillFxCats(){
 }
 function fxKindRows(){
  var k=$("fxKind").value;
- $("fxRowDay").style.display=(k==="monthly"||k==="months")?"flex":"none";
- $("fxRowDow").style.display=(k==="weekly"||k==="everyN")?"flex":"none";
- $("fxRowN").style.display=k==="everyN"?"flex":"none";
- $("fxRowMonthsN").style.display=k==="months"?"flex":"none";
- $("fxRowAnchor").style.display=(k==="everyN"||k==="months")?"flex":"none";
+ /* v0.3.27: .fRow は grid（値の芯合わせ）なので、表示時は "grid" */
+ $("fxRowDay").style.display=(k==="monthly"||k==="months")?"grid":"none";
+ $("fxRowDow").style.display=(k==="weekly"||k==="everyN")?"grid":"none";
+ $("fxRowN").style.display=k==="everyN"?"grid":"none";
+ $("fxRowMonthsN").style.display=k==="months"?"grid":"none";
+ $("fxRowAnchor").style.display=(k==="everyN"||k==="months")?"grid":"none";
 }
 function renderSettings(){
  $("setOpening").value=S.settings.openingBalance||0;
@@ -1974,9 +1978,7 @@ function renderSyncInd(){
  if(!syncConfigured()){el.textContent="";el.className="syncInd";return;}
  var m=syncMeta();
  if(m.unsynced===true){el.textContent="未同期";el.className="syncInd warn";return;}
- var at=m.lastSyncAt||m.lastBackupAt;
- var d=at?new Date(at):null;
- el.textContent=(d&&!isNaN(d.getTime()))?("✓ "+pad2(d.getHours())+":"+pad2(d.getMinutes())):"";
+ el.textContent="";   /* v0.3.27: 同期済みは何も出さない（メタの lastSyncAt 等は残す） */
  el.className="syncInd";
 }
 function stateHash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0;}return String(h);}

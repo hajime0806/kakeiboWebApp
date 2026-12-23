@@ -1,4 +1,4 @@
-/* 家計簿 Service Worker（v0.3.26）
+/* 家計簿 Service Worker（v0.3.27）
    目的: 通信がなくてもアプリを起動できるようにする（オフライン起動）。
    取得方針は network-first:
      オンライン … 常にサーバの最新を取りに行き、取れたらキャッシュも更新する（新しい版は今までどおり次回起動で届く）
@@ -7,7 +7,7 @@
    版を上げる時は VERSION も同じ版数に更新する（古いキャッシュは有効化時に消える）。 */
 "use strict";
 
-var VERSION = "v0.3.26";
+var VERSION = "v0.3.27";
 var CACHE_PREFIX = "kakeibo-";
 var CACHE_NAME = CACHE_PREFIX + VERSION;
 /* アプリ本体。取れなければインストールを失敗させる（本体なしでは意味がないため） */
