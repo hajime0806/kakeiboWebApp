@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.25</title>
+<title>家計簿 v0.3.26</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -138,15 +138,44 @@ nav.tabs svg{width:21px;height:21px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:rgba(30,30,40,.92);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;z-index:50;pointer-events:none}
 .toast.show{opacity:1}
 .small{font-size:12px;color:var(--mut)}
-#saveFailBanner{display:none;position:fixed;top:0;left:0;right:0;z-index:60;background:#0b2a5b;color:#fff;text-align:center;padding:10px 14px;font-size:14px}
+/* 帯: 通常フロー内（position を使わない）。表示すると下の本体が押し下げられる */
+.banner{display:none;position:relative;background:#0b2a5b;color:#fff;text-align:center;padding:10px 14px;font-size:14px;line-height:1.5}
+#noticeBanner{padding-right:48px}
+.bannerClose{position:absolute;right:0;top:0;bottom:0;width:44px;border:0;background:transparent;color:#fff;font-size:22px;line-height:1}
+/* 同期表示（ヘッダー右側。アイコンの左） */
+header .syncInd{position:absolute;right:56px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+header .syncInd.warn{color:#ffb74d;font-weight:700}
+/* 起動中スピナー（Apple 風の12本スポーク） */
+#bootSpinner{position:fixed;left:0;top:0;right:0;bottom:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;animation:bootGone .2s linear 8s forwards}
+@keyframes bootGone{to{opacity:0;visibility:hidden}}
+.spinner{position:relative;width:36px;height:36px}
+.spinner i{position:absolute;left:50%;top:0;width:3px;height:9px;margin-left:-1.5px;border-radius:2px;background:#cdd8ff;transform-origin:50% 18px;opacity:.15;animation:spinFade 1s linear infinite}
+@keyframes spinFade{from{opacity:1}to{opacity:.15}}
+.spinner i:nth-child(1){transform:rotate(0deg);animation-delay:-1s}
+.spinner i:nth-child(2){transform:rotate(30deg);animation-delay:-.9167s}
+.spinner i:nth-child(3){transform:rotate(60deg);animation-delay:-.8333s}
+.spinner i:nth-child(4){transform:rotate(90deg);animation-delay:-.75s}
+.spinner i:nth-child(5){transform:rotate(120deg);animation-delay:-.6667s}
+.spinner i:nth-child(6){transform:rotate(150deg);animation-delay:-.5833s}
+.spinner i:nth-child(7){transform:rotate(180deg);animation-delay:-.5s}
+.spinner i:nth-child(8){transform:rotate(210deg);animation-delay:-.4167s}
+.spinner i:nth-child(9){transform:rotate(240deg);animation-delay:-.3333s}
+.spinner i:nth-child(10){transform:rotate(270deg);animation-delay:-.25s}
+.spinner i:nth-child(11){transform:rotate(300deg);animation-delay:-.1667s}
+.spinner i:nth-child(12){transform:rotate(330deg);animation-delay:-.0833s}
 </style>
 </head>
 <body>
-<div id="saveFailBanner">保存に失敗しました。もう一度操作してください。直らない場合は再読み込みしないでください</div>
+<!-- 起動中スピナー（HTMLの最初から表示。init の finally で必ず消す。JSが動かない場合も CSS で8秒後に消える） -->
+<div id="bootSpinner" role="status" aria-label="読み込み中"><div class="spinner"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<!-- 帯（通常フロー内の要素。表示中は本体を押し下げる） -->
+<div id="noticeBanner" class="banner" role="status"><span id="noticeText"></span><button type="button" id="noticeClose" class="bannerClose" aria-label="閉じる">×</button></div>
+<div id="saveFailBanner" class="banner" role="alert">保存に失敗しました。もう一度操作してください。</div>
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.25（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.26（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
 <!-- 入力 -->
@@ -341,8 +370,16 @@ nav.tabs svg{width:21px;height:21px}
 "use strict";
 /* ===== 定数 ===== */
 var LS_KEY="kakeiboV01";
-var loadBroken=false;
+/* v0.3.26: 2世代保存。LS_PREV=1つ前の正常な保存。LS_BROKEN/LS_BROKEN_PREV=壊れた原文の証跡（UIなし・上書きのみ） */
+var LS_PREV="kakeiboV01prev";
+var LS_BROKEN="kakeiboV01broken";
+var LS_BROKEN_PREV="kakeiboV01brokenPrev";
+var loadBroken=false;     /* 両世代とも読めず、空の状態（またはクラウド復元）で始めた */
+var rolledBack=false;     /* 現行が壊れていたため、1つ前の保存へ自動で戻した */
+var bootNotice=null;      /* 起動後に帯で知らせる文言（null=なし） */
+var bootRestorePending=false; /* 両世代とも壊れ、同期設定があるため、起動後にクラウド復元を試みる */
 var saveFailed=false;
+var MSG_ROLLBACK="予期しない終了をしたため、前の状態に戻しました";
 var DEFAULT_CATS_OUT=["食費","日用品","交通費","衣服","美容院","病院","薬代","立替","家賃","貯金","投資","サブスク","娯楽","旅行","その他"];
 var DEFAULT_CATS_IN=["給料","年金","その他","立替","繰越","フリマ","投資取り崩し"];
 function seedFixed(){return [];}
@@ -503,17 +540,78 @@ function syncOpenFlags(){
  fcOpen=!!(S.settings&&S.settings.fcOpen===true);
  mfOpen=!!(S.settings&&S.settings.mfOpen===true);
 }
-function loadStateCore(){
+/* 1世代ぶんを読んで検査する。ok=パース＋ingest＋非有限数チェックを通り、データを捨てる修復も不要。
+   present=キーが存在する。err=getItem が例外。state=ingest 後の状態（非有限数を含まない時だけ入る）。lossy=データを捨てる修復の件数 */
+function readGen(key){
+ var r={raw:null,present:false,err:false,ok:false,state:null,repairs:0,lossy:0};
  var raw=null;
- try{raw=localStorage.getItem(LS_KEY);if(raw){var ig=ingest(JSON.parse(raw));
-  if(ig.ok){S=ig.state;var lc=0;for(var ri=0;ri<ig.repairs.length;ri++)if(ig.repairs[ri].lossy)lc++;
-   if(lc>0){try{if(!localStorage.getItem(LS_KEY+"_preIngest"))localStorage.setItem(LS_KEY+"_preIngest",raw);}catch(e5){}}
-   ingestDiag={repairs:ig.repairs.length,lossyCount:lc};return;}
-  try{localStorage.setItem(LS_KEY+"_broken",raw);}catch(e2){}
-  loadBroken=true;
- }}
- catch(e){if(raw){try{localStorage.setItem(LS_KEY+"_broken",raw);}catch(e2){} loadBroken=true;}}
- S=defaultState();saveState();
+ try{raw=localStorage.getItem(key);}catch(e){r.err=true;return r;}
+ if(raw===null||raw===undefined)return r;
+ r.raw=raw;r.present=true;
+ try{
+  var ig=ingest(JSON.parse(raw));
+  if(!ig.ok)return r;
+  if(hasNonFinite(ig.state))return r;
+  var lc=0;for(var i=0;i<ig.repairs.length;i++)if(ig.repairs[i].lossy)lc++;
+  r.state=ig.state;r.repairs=ig.repairs.length;r.lossy=lc;r.ok=(lc===0);
+ }catch(e2){}
+ return r;
+}
+function saveEvidence(key,raw){try{localStorage.setItem(key,raw);}catch(e){}}
+/* 壊れた原文からでも同期設定（URL・合言葉）だけは拾う。クラウド復元の宛先を知るため */
+function recoverSyncSettings(raws){
+ var out={};
+ for(var i=0;i<raws.length;i++){
+  var raw=raws[i];if(typeof raw!=="string")continue;
+  var st=null;
+  try{var o=JSON.parse(raw);if(o&&typeof o==="object"&&o.settings&&typeof o.settings==="object")st=o.settings;}catch(e){}
+  var url=st&&typeof st.syncUrl==="string"?st.syncUrl:null;
+  var tok=st&&typeof st.syncToken==="string"?st.syncToken:null;
+  var auto=st&&typeof st.syncAuto==="boolean"?st.syncAuto:null;
+  if(url===null){var mu=/"syncUrl"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(raw);if(mu){try{url=JSON.parse('"'+mu[1]+'"');}catch(e3){}}}
+  if(tok===null){var mt=/"syncToken"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(raw);if(mt){try{tok=JSON.parse('"'+mt[1]+'"');}catch(e4){}}}
+  if(url&&tok){out.syncUrl=url;out.syncToken=tok;if(auto!==null)out.syncAuto=auto;return out;}
+ }
+ return out;
+}
+function loadStateCore(){
+ var cur=readGen(LS_KEY);
+ if(cur.ok){S=cur.state;ingestDiag={repairs:cur.repairs,lossyCount:0};return;}
+ var prv=readGen(LS_PREV);
+ /* 初回起動（どちらのキーも無い）は今までどおり defaultState */
+ if(!cur.present&&!cur.err&&!prv.present&&!prv.err){S=defaultState();saveState();return;}
+ /* 現行が通らなかった。壊れた原文は証跡へそのまま残す（上書きでよい） */
+ if(cur.present)saveEvidence(LS_BROKEN,cur.raw);
+ if(prv.ok){
+  /* 1つ前の正常な保存へ戻して使い続ける（保存・同期は止めない）。
+     現行キーへ書き戻すのは、原文が読めた上での破損の時だけ。getItem が例外（cur.err）の時は、
+     無事かもしれない現行を予備で上書きしないよう書き戻さず、予備はメモリ上だけで使う（次回起動で本来の現行が読める） */
+  S=prv.state;
+  if(!cur.err){try{localStorage.setItem(LS_KEY,prv.raw);}catch(e){}}
+  ingestDiag={repairs:prv.repairs,lossyCount:0};
+  rolledBack=true;bootNotice=MSG_ROLLBACK;
+  return;
+ }
+ /* 1つ前も使えない。現行が「取り込めるが一部を捨てる修復が要る」だけなら、全消しを避けて修復後の現行で続ける */
+ if(cur.state){
+  S=cur.state;
+  ingestDiag={repairs:cur.repairs,lossyCount:cur.lossy};
+  bootNotice="保存データの一部が壊れていたため、読める部分だけで続けます（元のデータは退避してあります）";
+  return;
+ }
+ /* 両世代とも壊れていた: 原文を証跡へ残し、同期設定があればクラウドの最新バックアップから復元を試みる。無ければ空で始める */
+ if(prv.present)saveEvidence(LS_BROKEN_PREV,prv.raw);
+ S=defaultState();
+ var sy=recoverSyncSettings([cur.raw,prv.raw]);
+ if(sy.syncUrl&&sy.syncToken){
+  S.settings.syncUrl=sy.syncUrl;S.settings.syncToken=sy.syncToken;
+  if(typeof sy.syncAuto==="boolean")S.settings.syncAuto=sy.syncAuto;
+  bootRestorePending=true;
+  bootNotice="保存データが読めませんでした。クラウドの最新バックアップから復元しています…";
+ }else{
+  bootNotice="保存データが読めなかったため、空の状態で始めました（元のデータは退避してあります）";
+ }
+ loadBroken=true;
 }
 function hasNonFinite(v){
   if(typeof v==="number")return !isFinite(v);
@@ -533,6 +631,7 @@ function setSaveFailed(f){
   if(f===saveFailed)return;
   saveFailed=f;
   try{var b=document.getElementById("saveFailBanner");if(b)b.style.display=f?"block":"none";}catch(e){}
+  /* 帯は通常フロー内なので、表示するとヘッダー以下が押し下がる */
 }
 function saveState(){
   _foodCycCache={};
@@ -541,12 +640,16 @@ function saveState(){
     if(hasNonFinite(S)){failed=true;nonFinite=true;}
     else{
       var str=JSON.stringify(S);
+      /* ① 現在の保存を予備キーへ写す（現行が無い初回は写さない） ② 新しい状態を現行キーへ ③ 読み戻して一致を確認 */
+      var curRaw=localStorage.getItem(LS_KEY);
+      if(curRaw!==null&&curRaw!==undefined)localStorage.setItem(LS_PREV,curRaw);
       localStorage.setItem(LS_KEY,str);
       if(localStorage.getItem(LS_KEY)!==str)failed=true;
     }
   }catch(e){failed=true;}
   setSaveFailed(failed);
-  try{if(!nonFinite&&(typeof persistBlocked==="undefined"||!persistBlocked))scheduleSync();}catch(e){}
+  /* 入力起点の同期: 保存が成功した時だけ「未同期」を立て、送信を予約する */
+  if(!failed){try{markUnsynced();scheduleSync();}catch(e){}}
 }
 function balanceUpTo(dateStr){
  var b=S.settings.openingBalance||0;
@@ -1854,19 +1957,40 @@ function saveFixed(){
 /* ===== スプレッドシート同期 ===== */
 var SYNC_META_KEY="kakeiboV01meta";
 var syncTimer=null;
-var SYNC_DELAY=8000;
-function syncMeta(){try{return JSON.parse(localStorage.getItem(SYNC_META_KEY)||"{}");}catch(e){return{};}}
+var SYNC_DELAY=8000;     /* 保存成功の後、この時間入力が止まったら送る（デバウンス） */
+var SYNC_TIMEOUT=20000;  /* 送信の打ち切り（AbortController）。打ち切りは失敗として扱う */
+function syncMeta(){try{var m=JSON.parse(localStorage.getItem(SYNC_META_KEY)||"{}");return (m&&typeof m==="object")?m:{};}catch(e){return{};}}
 function saveSyncMeta(m){try{localStorage.setItem(SYNC_META_KEY,JSON.stringify(m));}catch(e){}}
+/* 保存が成功した＝端末側が変わった。同期設定がある時だけ「未同期」を立てる */
+function markUnsynced(){
+ if(!syncConfigured())return;
+ var m=syncMeta();
+ if(m.unsynced!==true){m.unsynced=true;saveSyncMeta(m);}
+ renderSyncInd();
+}
+/* ヘッダー右側: 未同期の間は「未同期」（注意色）、同期済みは最終同期時刻。起動時もメタの状態をそのまま出す */
+function renderSyncInd(){
+ var el=$("syncInd");if(!el)return;
+ if(!syncConfigured()){el.textContent="";el.className="syncInd";return;}
+ var m=syncMeta();
+ if(m.unsynced===true){el.textContent="未同期";el.className="syncInd warn";return;}
+ var at=m.lastSyncAt||m.lastBackupAt;
+ var d=at?new Date(at):null;
+ el.textContent=(d&&!isNaN(d.getTime()))?("✓ "+pad2(d.getHours())+":"+pad2(d.getMinutes())):"";
+ el.className="syncInd";
+}
 function stateHash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0;}return String(h);}
 function syncConfigured(){return !!(S.settings.syncUrl&&S.settings.syncToken);}
 function fmtLocalTime(iso){var d=new Date(iso);if(isNaN(d.getTime()))return iso;return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate())+" "+pad2(d.getHours())+":"+pad2(d.getMinutes());}
 function renderSyncStatus(){
+ renderSyncInd();
  var el=$("syncStatus");if(!el)return;
  if(!syncConfigured()){el.textContent="未設定です（URLと合言葉を入れると自動バックアップが始まります）";return;}
  var m=syncMeta();
  var t=m.lastBackupAt?("最終バックアップ "+fmtLocalTime(m.lastBackupAt)):("まだバックアップしていません");
  el.textContent=t+(m.lastStatus?(" / "+m.lastStatus):"");
 }
+/* 入力起点の同期: 保存成功（saveState）だけが予約する。起動時の送信は無い。失敗したら未同期のまま残り、次の入力で再試行する（ループなし） */
 function scheduleSync(){
  if(!syncConfigured()||S.settings.syncAuto===false)return;
  if(syncTimer)clearTimeout(syncTimer);
@@ -1875,21 +1999,71 @@ function scheduleSync(){
 function maybeSyncBackup(manual){
  if(!syncConfigured()){if(manual)toast("同期URLと合言葉を設定してください");return Promise.resolve(false);}
  var m=syncMeta();
- if(!manual&&m.lastHash===stateHash(JSON.stringify(S)))return Promise.resolve(false);
+ if(!manual&&m.lastHash===stateHash(JSON.stringify(S))){
+  /* 最後に送った内容と同じ＝送るものが無い。未同期の印だけ下ろす */
+  if(m.unsynced===true){m.unsynced=false;saveSyncMeta(m);renderSyncInd();}
+  return Promise.resolve(false);
+ }
  return syncBackup(manual);
 }
 function syncBackup(manual){
  var nf=false;
  try{nf=hasNonFinite(S);}catch(e){nf=false;}
- if(nf){var m0=syncMeta();m0.lastStatus="失敗";saveSyncMeta(m0);renderSyncStatus();if(manual)toast("バックアップに失敗しました");return Promise.resolve(false);}
+ if(nf){var m0=syncMeta();m0.lastStatus="失敗";m0.unsynced=true;saveSyncMeta(m0);renderSyncStatus();if(manual)toast("バックアップに失敗しました");return Promise.resolve(false);}
  var raw=JSON.stringify(S);
- return fetch(S.settings.syncUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:S.settings.syncToken,action:"backup",at:new Date().toISOString(),state:S})})
- .then(function(r){return r.json();})
+ var ctl=(typeof AbortController!=="undefined")?new AbortController():null;
+ var tmo=null;
+ var timeoutP=new Promise(function(res,rej){tmo=setTimeout(function(){try{if(ctl)ctl.abort();}catch(e){}rej(new Error("timeout"));},SYNC_TIMEOUT);});
+ var opts={method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:S.settings.syncToken,action:"backup",at:new Date().toISOString(),state:S})};
+ if(ctl)opts.signal=ctl.signal;
+ var req=fetch(S.settings.syncUrl,opts).then(function(r){return r.json();});
+ return Promise.race([req,timeoutP])
  .then(function(j){
-   if(j&&j.ok){var m=syncMeta();m.lastBackupAt=new Date().toISOString();m.lastHash=stateHash(raw);m.lastStatus="成功";saveSyncMeta(m);renderSyncStatus();if(manual)toast("バックアップしました");return true;}
+   clearTimeout(tmo);
+   if(j&&j.ok){
+     var m=syncMeta();
+     var nowIso=new Date().toISOString();
+     m.lastBackupAt=nowIso;m.lastSyncAt=nowIso;m.lastHash=stateHash(raw);m.lastStatus="成功";
+     /* 送信中にさらに保存があれば（内容が変わっていれば）未同期のまま。その保存が次の送信を予約済み */
+     m.unsynced=(JSON.stringify(S)!==raw);
+     saveSyncMeta(m);
+     renderSyncStatus();if(manual)toast("バックアップしました");return true;
+   }
    throw new Error((j&&j.error)||"ng");
  })
- .catch(function(){var m=syncMeta();m.lastStatus="失敗";saveSyncMeta(m);renderSyncStatus();if(manual)toast("バックアップに失敗しました");return false;});
+ .catch(function(){clearTimeout(tmo);var m=syncMeta();m.lastStatus="失敗";m.unsynced=true;saveSyncMeta(m);renderSyncStatus();if(manual)toast("バックアップに失敗しました");return false;});
+}
+/* 起動時の復元（両世代とも壊れ、同期設定がある時だけ）。結果: "restored" / "none"(クラウドに無い) / "kept"(端末側の入力を優先) / "failed" */
+var bootRestoreSnapshot=null;   /* 復元の応答に snapshot（日付文字列）があれば、帯に出すために覚えておく */
+function bootRestoreFromCloud(){
+ bootRestoreSnapshot=null;
+ var url=S.settings.syncUrl+(S.settings.syncUrl.indexOf("?")>=0?"&":"?")+"action=latest&token="+encodeURIComponent(S.settings.syncToken);
+ var ctl=(typeof AbortController!=="undefined")?new AbortController():null;
+ var tmo=null;
+ var timeoutP=new Promise(function(res,rej){tmo=setTimeout(function(){try{if(ctl)ctl.abort();}catch(e){}rej(new Error("timeout"));},SYNC_TIMEOUT);});
+ var req=(ctl?fetch(url,{signal:ctl.signal}):fetch(url)).then(function(r){return r.json();});
+ return Promise.race([req,timeoutP]).then(function(j){
+  clearTimeout(tmo);
+  if(!j||!j.ok)throw new Error("ng");
+  if(!j.state)return "none";
+  if(!Array.isArray(j.state.entries)||!_isPlain(j.state.settings))throw new Error("shape");
+  var ig=ingest(j.state);
+  if(!ig.ok||hasNonFinite(ig.state))throw new Error("shape");
+  /* 復元を待つ間に端末へ入力があった場合は、黙って置き換えない（固定費の自動生成分は入力に数えない） */
+  var typed=false;for(var ti=0;ti<S.entries.length;ti++){if(!S.entries[ti].fixedId){typed=true;break;}}
+  if(typed&&!confirm("クラウドのバックアップ（"+(j.at||"")+"）で復元します。今の端末の入力は置き換わります。よろしいですか？"))return "kept";
+  S=keepDeviceSettings(ig.state,S);
+  syncOpenFlags();
+  saveState();
+  /* 復元の保存は送信を予約しない（D-25）。saveState が立てた予約タイマーを取り消す */
+  if(syncTimer){clearTimeout(syncTimer);syncTimer=null;}
+  /* 保存した内容はクラウドの最新と同じ。未同期ではない */
+  var m=syncMeta();var nowIso=new Date().toISOString();
+  m.unsynced=false;m.lastSyncAt=nowIso;m.lastBackupAt=nowIso;m.lastHash=stateHash(JSON.stringify(S));
+  saveSyncMeta(m);
+  if(typeof j.snapshot==="string"&&j.snapshot)bootRestoreSnapshot=j.snapshot;
+  return "restored";
+ }).catch(function(){clearTimeout(tmo);return "failed";});
 }
 function syncRestore(){
  if(!syncConfigured()){toast("同期URLと合言葉を設定してください");return;}
@@ -1905,14 +2079,27 @@ function syncRestore(){
    syncOpenFlags();
    saveState();
    if(saveFailed){toast("復元しましたが保存に失敗しました。再読み込みしないでください");return;}
+   /* 復元した内容はクラウドと同じ。未同期ではない（再読み込み後の起動表示にそのまま出る） */
+   var mr=syncMeta();var nowR=new Date().toISOString();
+   mr.unsynced=false;mr.lastSyncAt=nowR;mr.lastHash=stateHash(JSON.stringify(S));
+   saveSyncMeta(mr);
    location.reload();
  }).catch(function(){toast("復元データの取得に失敗しました");});
 }
 
 /* ===== 初期化 ===== */
-function init(){
- loadState();generateFixed();
- if(loadBroken)toast("保存データが読めなかったため、元のデータを退避して初期化しました");
+/* 帯（通知）。閉じる操作で消える。自動では消さない */
+function showNotice(msg){
+ var b=$("noticeBanner"),t=$("noticeText");
+ if(!b||!t)return;
+ t.textContent=msg;b.style.display="block";
+}
+function hideNotice(){var b=$("noticeBanner");if(b)b.style.display="none";}
+/* 起動中スピナーを消す。init の try/finally から必ず通る */
+function hideBootSpinner(){try{var sp=document.getElementById("bootSpinner");if(sp)sp.style.display="none";}catch(e){}}
+function initBody(){
+ loadState();
+ generateFixed();
  var now=new Date();calY=now.getFullYear();calM=now.getMonth();gY=calY;gM=calM;
  gMode=(S.settings.graphMode==="month")?"month":"cycle";
  gCycleStart=cycleStartOf(todayStr());
@@ -1998,7 +2185,9 @@ function init(){
  $("syncAuto").addEventListener("change",function(){S.settings.syncAuto=this.checked;saveState();renderSyncStatus();});
  $("btnSyncNow").addEventListener("click",function(){syncBackup(true);});
  $("btnSyncRestore").addEventListener("click",function(){syncRestore();});
- setTimeout(function(){maybeSyncBackup(false);},2500);
+ /* v0.3.26: 起動直後の自動バックアップ判定（旧2.5秒）は廃止。送信は保存成功の後だけ（入力起点） */
+ $("noticeClose").addEventListener("click",hideNotice);
+ renderSyncInd();   /* 起動時はメタの状態をそのまま表示（送信はしない） */
  $("btnExport").addEventListener("click",function(){
    var s=JSON.stringify(S);
    $("ioBox").value=s;
@@ -2025,27 +2214,46 @@ function init(){
  $("btnReset").addEventListener("click",function(){
    if(!confirm("全データを消して初期状態に戻しますか？"))return;
    if(!confirm("本当に初期化しますか？この操作は戻せません"))return;
-   try{localStorage.removeItem(LS_KEY);}catch(e){}
+   try{localStorage.removeItem(LS_KEY);localStorage.removeItem(LS_PREV);localStorage.removeItem(LS_BROKEN);localStorage.removeItem(LS_BROKEN_PREV);}catch(e){}
    S=defaultState();syncOpenFlags();saveState();generateFixed();
    buildWheel(0);renderSettings();toast("初期化しました");
  });
  showView("cal");
 }
+/* 初回の描画のあと: 起動時の知らせ（帯）と、両世代とも壊れていた時のクラウド復元の開始 */
+function bootExtras(){
+ if(bootNotice)showNotice(bootNotice);
+ /* 両世代とも壊れていた時: 描画のあとで、クラウドの最新バックアップからの復元を試みる（20秒で打ち切り） */
+ if(bootRestorePending){
+  bootRestorePending=false;
+  bootRestoreFromCloud().then(function(res){
+   if(res==="restored"){
+    generateFixed();gMode=(S.settings.graphMode==="month")?"month":"cycle";buildWheel(0);showView(curView);
+    showNotice(bootRestoreSnapshot?("保存データが読めなかったため、"+bootRestoreSnapshot+"のバックアップから復元しました"):"保存データが読めなかったため、クラウドの最新バックアップから復元しました");
+   }else if(res==="kept"){
+    showNotice("保存データが読めなかったため、空の状態から始めています。クラウドからの復元は見送りました");
+   }else if(res==="none"){
+    showNotice("保存データが読めなかったため、空の状態で始めました（クラウドにバックアップはありませんでした。元のデータは退避してあります）");
+   }else{
+    showNotice("保存データが読めなかったため、空の状態で始めました。クラウドから復元できませんでした（元のデータは退避してあります）");
+   }
+   renderSyncInd();
+  });
+ }
+}
+/* 入口。途中で例外になっても、ロールバック等の分岐を通っても、スピナーは必ず消える */
+function init(){
+ try{initBody();bootExtras();}finally{hideBootSpinner();}
+}
 if(typeof document!=="undefined"&&document.addEventListener){document.addEventListener("DOMContentLoaded",init);}
-/* 最新版チェック: 自分の版とサーバー側の版が違えば一度だけ読み直す */
+/* オフライン起動: Service Worker を登録する（navigator.serviceWorker が無い環境では何もしない）。
+   取得方針は sw.js の network-first。新しい版は今までどおり次回起動で届くため、起動後に版を見に行って読み直す処理は置かない */
 (function(){try{
- if(typeof window==="undefined"||!window.fetch||!window.sessionStorage)return;
- var m=/家計簿 v([0-9.]+)/.exec(document.documentElement.innerHTML);
- if(!m)return;var mine=m[1];
- setTimeout(function(){
-  fetch(location.href,{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){
-   var n=/家計簿 v([0-9.]+)/.exec(t);
-   if(!n||n[1]===mine)return;
-   if(sessionStorage.getItem("kbUpd")===n[1])return;
-   sessionStorage.setItem("kbUpd",n[1]);
-   location.reload();
-  }).catch(function(){});
- },1500);
+ if(typeof navigator==="undefined"||!navigator.serviceWorker)return;
+ if(typeof window==="undefined"||!window.addEventListener)return;
+ window.addEventListener("load",function(){
+  try{navigator.serviceWorker.register("sw.js").catch(function(){});}catch(e){}
+ });
 }catch(e){}})();
 </script>
 </body>
