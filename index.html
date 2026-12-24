@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.27</title>
+<title>家計簿 v0.3.28</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -177,7 +177,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.27（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.28（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -480,6 +480,21 @@ function _ingestInner(st){
    if(!_isPlain(v)){rep("replaceType","snaps",true);return {};}
    return _cloneVal(v);
  }
+ /* v0.3.28（S5）: 固定費の記録があるのに fixedGen の印が無い日だけ、その記録の id を印として補う。
+    既にある印は、別の id を指していても、対応する記録が無くても（削除済みの目印として）触らない。
+    引数はどちらも複製（out）なので、入力は書き換えない */
+ function fillFixedGen(entries,gen){
+   var has=Object.prototype.hasOwnProperty;
+   function isKey(v){return typeof v==="string"&&v!==""&&v!=="__proto__";}
+   for(var i=0;i<entries.length;i++){
+     var e=entries[i];
+     if(!isKey(e.fixedId)||!isKey(e.date)||!isKey(e.id))continue;
+     if(!has.call(gen,e.fixedId))gen[e.fixedId]={};
+     if(has.call(gen[e.fixedId],e.date))continue;
+     gen[e.fixedId][e.date]=e.id;
+     rep("fillMissing","fixedGen."+e.fixedId+"."+e.date,false);
+   }
+ }
  var out={};
  var seen={};
  for(var key in st){
@@ -502,6 +517,7 @@ function _ingestInner(st){
  if(!seen.catsOut)out.catsOut=normCats(undefined,"catsOut",DEFAULT_CATS_OUT);
  if(!seen.catsIn)out.catsIn=normCats(undefined,"catsIn",DEFAULT_CATS_IN);
  if(!seen.snaps)out.snaps=normSnaps(undefined);
+ fillFixedGen(out.entries,out.fixedGen);
  return {ok:true,state:out,repairs:repairs};
 }
 function ingest(st){
@@ -1634,6 +1650,8 @@ function openPlanEditor(fxId,ds){
  if(ex&&ex.cancelled){
    if(confirm("この予定は取り消し済みです。復活させますか？")){
      S.entries=S.entries.filter(function(e){return e.id!==ex.id;});
+     /* v0.3.28（S5追補）: その日の印も消す。残すと generateFixed がその日の記録を作らず、その固定費が残高から抜ける */
+     if(S.fixedGen[fxId])delete S.fixedGen[fxId][ds];
      saveState();renderCal();
    }
    return;
