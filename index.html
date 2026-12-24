@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.28</title>
+<title>家計簿 v0.3.29</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -177,7 +177,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.28（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.29（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -758,24 +758,33 @@ function foodCoveredDates(){
  return s;
 }
 var _foodCycCache={};
+/* v0.3.29: 食費見込み。起点（spanStart）＝周期の初日と家計簿の開始日（最も古い記録の日付。種類・取消を問わない）の遅い方。
+   対象日数（base）＝起点から周期の末日まで。そのうち食費の記録がない日を、過去でも未来でも foodPerDay かかったものとして数える。
+   days（今日より後の日々）は foodAllocFor の配分先で、base とは別 */
 function foodCycleInfo(cs){
  var cov=foodCoveredDates();
  var today=todayStr();
- var key=cs+"|"+(S.settings.payday||15)+"|"+(S.settings.foodPerDay||0)+"|"+today+"|"+Object.keys(cov).sort().join(",");
+ var oldest="";
+ S.entries.forEach(function(e){if(typeof e.date==="string"&&e.date!==""&&(oldest===""||e.date<oldest))oldest=e.date;});
+ var key=cs+"|"+(S.settings.payday||15)+"|"+(S.settings.foodPerDay||0)+"|"+today+"|"+oldest+"|"+Object.keys(cov).sort().join(",");
  if(_foodCycCache[key])return _foodCycCache[key];
  var nextP=nextPaydayStr(cs);
+ var spanStart=oldest>cs?oldest:cs;
  var input=0;
- Object.keys(cov).forEach(function(d){if(d>=cs&&d<nextP)input++;});
- var days=[];var c=cs;
- while(c<nextP){if(c>today)days.push(c);c=addDays(c,1);}
- var remain=Math.max(0,days.length-input);
- var info={start:cs,end:addDays(nextP,-1),days:days,base:days.length,input:input,total:remain*(S.settings.foodPerDay||0)};
+ Object.keys(cov).forEach(function(d){if(d>=spanStart&&d<nextP)input++;});
+ var days=[],base=0;var c=cs;
+ while(c<nextP){if(c>=spanStart)base++;if(c>today)days.push(c);c=addDays(c,1);}
+ var remain=Math.max(0,base-input);
+ var info={start:cs,end:addDays(nextP,-1),days:days,base:base,input:input,total:remain*(S.settings.foodPerDay||0)};
  _foodCycCache[key]=info;
  return info;
 }
 function foodAllocFor(ds){
- if(ds<=todayStr())return 0;
+ var today=todayStr();
+ if(ds<today)return 0;
  var info=foodCycleInfo(cycleStartOf(ds));
+ /* v0.3.29: 今日への配分は0。ただし今日が周期の最終日なら、後ろに配分先が無いので見込みの総額を今日に落とす */
+ if(ds===today)return ds===info.end?info.total:0;
  var idx=info.days.indexOf(ds);
  if(idx<0||info.days.length===0)return 0;
  var n=info.days.length;
@@ -816,7 +825,7 @@ function forecastTo(targetStr){
  var foodTotal=info.total;
  var nowBal=balanceUpTo(today);
  var final=startBal+manualPast+manualFuture+fixedIn-fixedOut-foodTotal;
- var wBal=isCurrent?nowBal:startBal;
+ var wBal=isCurrent?nowBal-foodAllocFor(today):startBal;
  var wFrom=isCurrent?today:startDate;
  var minBal=wBal,minDate=wFrom;
  var genF={};
@@ -845,8 +854,8 @@ function paydayForMonth(y,m){
 /* ===== 表示中の月の予測 ===== */
 function projectedBalanceTo(dateStr){
  var today=todayStr();
- if(dateStr<=today)return balanceUpTo(dateStr);
- var bal=balanceUpTo(today);
+ if(dateStr<today)return balanceUpTo(dateStr);
+ var bal=balanceUpTo(today)-foodAllocFor(today);
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=true;});
  var cur=addDays(today,1);
@@ -907,7 +916,7 @@ function monthForecast(y,m){
        if(fx.type==="in")fixedIn+=fx.amount;else fixedOut+=fx.amount;
      }
    }
-   if(ds>today){var fa2=foodAllocFor(ds);net-=fa2;foodTotal+=fa2;if(fa2>0)foodDays++;}
+   if(ds>=today){var fa2=foodAllocFor(ds);net-=fa2;foodTotal+=fa2;if(fa2>0)foodDays++;}
    bal+=net;
    if(ds>=today&&(minBal===null||bal<minBal)){minBal=bal;minDate=ds;}
  }
@@ -1288,7 +1297,7 @@ function saveEntry(){
 function exitEdit(){
  editingId=null;
  $("inDate").disabled=false;
- $("inDate").value=todayStr();
+ /* v0.3.29: 日付は今日へ戻さない（フォームの現在値＝最後に使った日を保持する） */
  $("btnSave").textContent="保存";
  $("btnDelete").style.display="none";
  $("btnCancelEdit").style.display="none";
@@ -1840,8 +1849,8 @@ function renderGraph(){
  $("gSegIn").classList.toggle("on",gType==="in");
  var agg=rangeAgg(r.from,r.to,gType);
  if(gType==="out"){
-   var tom=addDays(todayStr(),1);
-   var estFrom=r.from>tom?r.from:tom;
+   var today=todayStr();
+   var estFrom=r.from>today?r.from:today;
    if(estFrom<=r.to){
      var estFood=0,cc=estFrom;
      while(cc<=r.to){estFood+=foodAllocFor(cc);cc=addDays(cc,1);}
@@ -2131,7 +2140,11 @@ function initBody(){
  $("btnSave").addEventListener("click",saveEntry);
  $("btnDelete").addEventListener("click",deleteEntry);
  $("btnCancelEdit").addEventListener("click",cancelEdit);
- $("tabInput").addEventListener("click",function(){showView("input");});
+ $("tabInput").addEventListener("click",function(){
+   /* v0.3.29: カレンダーで選択中の日を入力の日付にする。編集中は編集中の日付を守る。入力途中の金額・メモは消さない */
+   if(!editingId&&selDay){$("inDate").value=selDay;returnToDay=selDay;}
+   showView("input");
+ });
  document.addEventListener("visibilitychange",function(){
    // 背景に回って pointercancel が届かない場合の保険（押下表示の取り残し防止）
    if(document.hidden)document.querySelectorAll(".pad button.pressed").forEach(function(x){x.classList.remove("pressed");});
