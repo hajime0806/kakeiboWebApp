@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.29</title>
+<title>家計簿 v0.3.31</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -116,6 +116,23 @@ table.cal .dOut{color:var(--red);font-size:10px;text-align:right;display:block}
 .eRow .eAmt.in{color:var(--inblue)}
 .eRow .fx{font-size:11px;color:#fff;background:#5a6bb0;border-radius:6px;padding:1px 5px;margin-left:6px;flex:none}
 /* グラフ */
+/* v0.3.31: 横スライド。タイトルと本体をそれぞれ窓（gTitleView / gBodyView）に入れ、中の gTrack を一緒に動かす。
+   隣の期間（gSide）は動かしている間だけ足す。縦スクロールはブラウザに任せる（pan-y） */
+#gCard,#gCard *{touch-action:pan-y}
+/* PC のマウスで横へドラッグした時に、文字が選択されないようにする */
+#gCard{-webkit-user-select:none;user-select:none}
+/* 描き直しで消える要素には触れさせない（続けてスワイプした時、触れている要素が途中で消えるのを防ぐ） */
+#gBodyTrack>*,.gSide{pointer-events:none}
+.gTitleView{flex:1;min-width:0;overflow:hidden}
+.gBodyView{overflow:hidden;transition:height .2s ease-out}
+.gTrack{position:relative}
+.gTitleView .gTrack{display:flex;justify-content:center}
+.gTrack.anim{transition:transform .38s ease-out}
+.gSide{position:absolute;top:0;width:100%}
+.gSide.next{left:100%}
+.gSide.prev{left:-100%}
+.gTitleView .gSide{text-align:center}
+@media (prefers-reduced-motion:reduce){.gTrack.anim,.gBodyView{transition:none}}
 .gRow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #232838}
 .gRow .gCat{width:96px;font-size:14px;flex:none;white-space:nowrap;overflow:hidden}
 .gRow .gBarW{flex:1;background:#232838;border-radius:5px;height:16px}
@@ -177,7 +194,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.29（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.31（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -281,17 +298,17 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 
 <!-- グラフ -->
 <section class="view" id="viewGraph">
-  <div class="card">
+  <div class="card" id="gCard">
     <div class="mNav">
       <button id="gPrev" type="button">‹</button>
-      <div class="mTtl" id="gTitle">―</div>
+      <div class="gTitleView" id="gTitleView"><div class="gTrack" id="gTitleTrack"><div class="mTtl" id="gTitle">―</div></div></div>
       <button id="gNext" type="button">›</button>
     </div>
     <div class="seg">
       <button id="gSegOut" class="on" type="button">支出</button>
       <button id="gSegIn" type="button">収入</button>
     </div>
-    <div id="graphBody"></div>
+    <div class="gBodyView" id="gBodyView"><div class="gTrack" id="gBodyTrack"><div id="graphBody"></div></div></div>
     <div class="small" style="margin-top:8px">金額は入力した実額のまま記録・集計しています。</div>
   </div>
 </section>
@@ -351,6 +368,8 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
     <div class="small" id="ingestDiag"></div>
     <button class="btn" id="btnSyncNow" type="button">今すぐバックアップ</button>
     <button class="btn" id="btnSyncRestore" type="button">クラウドから復元</button>
+    <div class="fRow"><label>日付</label><input type="date" id="restoreDate"></div>
+    <button class="btn" id="btnSyncRestoreFrom" type="button">この日のコピーから戻す</button>
   </div>
 
   <div class="sHead">データ</div>
@@ -741,6 +760,7 @@ function generateFixed(){
  if(changed)saveState();
 }
 function onVisibleAgain(){
+ rollInputDate();
  generateFixed();
  if(curView==="cal")renderCal();else if(curView==="graph")renderGraph();else if(curView==="set")renderSettings();
 }
@@ -999,6 +1019,10 @@ var mfRendered=false;
 function toggleMf(){mfOpen=!mfOpen;S.settings.mfOpen=mfOpen;saveState();renderMonthForecast();}
 /* ===== UI共通 ===== */
 function $(id){return document.getElementById(id);}
+/* v0.3.30: innerHTML に差し込む利用者の文字列（メモ・カテゴリー名）用。属性値にも使えるよう引用符も置き換える */
+function esc(s){
+ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
 var toastTimer=null;
 function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove("show");},1600);}
 var curView="cal";
@@ -1024,8 +1048,37 @@ var calcTokens=[],calcFresh=false,calcExpr="",calcErr=false;
 var OP_SYM={"+":"＋","-":"−","*":"×","/":"÷"};
 var OP_KEY={"÷":"/","×":"*","−":"-","+":"+"};
 var returnToDay=null;
+/* v0.3.30: 選択中の日がある時だけ、入力画面で決めた日付に揃える（次に入力タブを押した時、直す前の日へ戻さない） */
+function syncSelDay(ds){
+ if(!selDay||!ds)return;
+ var d=parseD(ds);
+ selDay=ds;calY=d.getFullYear();calM=d.getMonth();
+ if(returnToDay)returnToDay=ds;
+}
+/* v0.3.30: 日をまたいだ時、入力の日付・戻り先・カレンダーで選択中の日が「前に確認した時の今日」のままなら、今の今日へ進める。
+   それ以外の、人が選んだ過去・未来の日付は動かさない。入力途中（金額・式・メモ）は何もせず、次の機会にもう一度確かめる */
+var inputToday=null;
+function rollInputDate(){
+ var t=todayStr();
+ if(t===inputToday)return;
+ if(editingId||amtStr!==""||calcTokens.length||$("inMemo").value!=="")return;
+ var moved=false;
+ if($("inDate").value===inputToday){
+   $("inDate").value=t;moved=true;
+   if(returnToDay===inputToday)returnToDay=t;
+ }
+ if(selDay===inputToday){var d=parseD(t);selDay=t;calY=d.getFullYear();calM=d.getMonth();moved=true;}
+ inputToday=t;
+ if(moved)toast("日付を今日に合わせました");
+}
+/* v0.3.30: 編集を始める前の日付。取消・削除の時だけ戻す（更新と＋入力では、戻さずに捨てる） */
+var dateBeforeEdit=null;
+function restoreDateAfterEdit(){
+ if(dateBeforeEdit)$("inDate").value=dateBeforeEdit;
+ dateBeforeEdit=null;
+}
 function addForDay(ds){
- exitEdit();
+ exitEdit();dateBeforeEdit=null;
  $("inDate").value=ds;
  returnToDay=ds;
  showView("input");
@@ -1282,12 +1335,12 @@ function saveEntry(){
        break;
      }
    }
-   saveState();toast("更新しました");exitEdit();showView("cal");return;
+   saveState();toast("更新しました");syncSelDay(date);exitEdit();dateBeforeEdit=null;showView("cal");return;
  }
  S.entries.push({id:uid(),date:date,type:inType,cat:cat,amount:rec,actual:v,memo:$("inMemo").value});
  saveState();toast("保存しました");
  if(returnToDay){
-   var rd=returnToDay;returnToDay=null;
+   var rd=date;returnToDay=null;   /* v0.3.30: 戻り先は、実際に保存した日 */
    selDay=rd;var rdd=parseD(rd);calY=rdd.getFullYear();calM=rdd.getMonth();
    calcReset();$("inMemo").value="";updAmt();
    showView("cal");return;
@@ -1297,7 +1350,8 @@ function saveEntry(){
 function exitEdit(){
  editingId=null;
  $("inDate").disabled=false;
- /* v0.3.29: 日付は今日へ戻さない（フォームの現在値＝最後に使った日を保持する） */
+ /* v0.3.29: 日付は今日へ戻さない（フォームの現在値＝最後に使った日を保持する）。
+    v0.3.30: 取消・削除では、呼び出し側が直後に restoreDateAfterEdit で編集前の日付へ戻す */
  $("btnSave").textContent="保存";
  $("btnDelete").style.display="none";
  $("btnCancelEdit").style.display="none";
@@ -1306,6 +1360,7 @@ function exitEdit(){
 function editEntry(id){
  var e=null;for(var i=0;i<S.entries.length;i++){if(S.entries[i].id===id)e=S.entries[i];}
  if(!e)return;
+ if(!editingId)dateBeforeEdit=$("inDate").value;   /* 編集中に別の記録を開いた時は、最初の値を守る */
  editingId=id;
  calcClear();
  setType(e.type);
@@ -1326,12 +1381,12 @@ function deleteEntry(){
  if(ed&&ed.fixedId){
    if(!confirm("この日の分だけを取り消しますか？（固定費・定期収入の設定自体は残ります）"))return;
    ed.amount=0;ed.actual=0;ed.cancelled=true;
-   saveState();toast("この日の分を取り消しました");exitEdit();showView("cal");return;
+   saveState();toast("この日の分を取り消しました");exitEdit();restoreDateAfterEdit();showView("cal");return;
  }
  if(!confirm("この記録を削除しますか？"))return;
  S.entries=S.entries.filter(function(e){return e.id!==editingId;});
  for(var k in S.fixedGen){for(var d in S.fixedGen[k]){if(S.fixedGen[k][d]===editingId)delete S.fixedGen[k][d];}}
- saveState();toast("削除しました");exitEdit();showView("cal");
+ saveState();toast("削除しました");exitEdit();restoreDateAfterEdit();showView("cal");
 }
 /* ===== カレンダー ===== */
 var calY,calM;
@@ -1605,9 +1660,9 @@ function renderDayList(){
    lh+="<div class=\"dayHead\">"+(dd.getMonth()+1)+"月"+dd.getDate()+"日（"+dow+"）"+rokuSpan(ds)+"</div>";
    byDate[ds].forEach(function(e){
      lh+="<div class=\"eRow\" data-eid=\""+e.id+"\">"
-       +"<span class=\"eCat\">"+e.cat+"</span>"
+       +"<span class=\"eCat\">"+esc(e.cat)+"</span>"
        +(e.fixedId?"<span class=\"fx\">固定</span>":"")
-       +"<span class=\"eMemo\">"+(e.memo||"")+"</span>"
+       +"<span class=\"eMemo\">"+esc(e.memo||"")+"</span>"
        +"<span class=\"eAmt"+(e.type==="in"?" in":"")+"\">"+(e.type==="in"?"+":"")+fmt(e.amount)+"円</span></div>";
    });
  });
@@ -1634,9 +1689,9 @@ function renderDayDetail(ds){
    if(it.plan||it.cancelled)attrs=" data-fx=\""+it.fxId+"\" data-date=\""+ds+"\"";
    else if(it.eid)attrs=" data-eid=\""+it.eid+"\"";
    h+="<div class=\"eRow\""+attrs+(it.cancelled?" style=\"opacity:.55\"":"")+">"
-     +"<span class=\"eCat\">"+it.cat+"</span>"
+     +"<span class=\"eCat\">"+esc(it.cat)+"</span>"
      +(it.cancelled?"<span class=\"fx\">取消</span>":(it.fx?"<span class=\"fx\">"+(it.plan?"予定":"固定")+"</span>":""))
-     +"<span class=\"eMemo\">"+it.memo+"</span>"
+     +"<span class=\"eMemo\">"+esc(it.memo)+"</span>"
      +"<span class=\"eAmt"+(it.type==="in"?" in":"")+"\">"+(it.type==="in"?"+":"")+fmt(it.amount)+"円</span></div>";
  });
  if(items.length)h+="<div class=\"eRow\" style=\"cursor:default\"><span class=\"eCat\">合計</span><span class=\"eMemo\"></span><span class=\"eAmt\">収入 "+fmt(ti)+"円 ／ 支出 "+fmt(to)+"円</span></div>";
@@ -1672,7 +1727,7 @@ function openPlanEditor(fxId,ds){
 }
 /* ===== 編集キャンセル ===== */
 function cancelEdit(){
- exitEdit();
+ exitEdit();restoreDateAfterEdit();
  showView("cal");
 }
 /* ===== 下メニューのカレンダーボタン（ダブルタップで今日へ） ===== */
@@ -1829,12 +1884,29 @@ function cycleStartOf(ds){
  if(m<0){m=11;y--;}
  return paydayInMonth(y,m);
 }
-function graphRange(){
+/* v0.3.31: 表示中の期間から delta 個ずらした期間（0=表示中、-1=前、+1=次）。グローバルは書き換えない。
+   月末モードは {y,m}、給料日間モードは {cs}（周期の開始日） */
+function graphPeriodAt(delta){
  if(gMode==="month"){
-   var prefix=gY+"-"+pad2(gM+1)+"-";
-   return {from:prefix+"01",to:prefix+pad2(daysInMonth(gY,gM)),title:gY+"年"+(gM+1)+"月"};
+   var md=new Date(gY,gM+delta,1);
+   return {y:md.getFullYear(),m:md.getMonth()};
  }
- var from=gCycleStart||cycleStartOf(todayStr());
+ var cs=gCycleStart||cycleStartOf(todayStr());
+ if(!delta)return {cs:cs};
+ var c=parseD(cs),cd=new Date(c.getFullYear(),c.getMonth()+delta,1);
+ return {cs:paydayInMonth(cd.getFullYear(),cd.getMonth())};
+}
+function setGraphPeriod(p){
+ if(gMode==="month"){gY=p.y;gM=p.m;}
+ else gCycleStart=p.cs;
+}
+function graphRange(p){
+ if(!p)p=graphPeriodAt(0);
+ if(gMode==="month"){
+   var prefix=p.y+"-"+pad2(p.m+1)+"-";
+   return {from:prefix+"01",to:prefix+pad2(daysInMonth(p.y,p.m)),title:p.y+"年"+(p.m+1)+"月"};
+ }
+ var from=p.cs;
  var d=parseD(from);
  var y=d.getFullYear(),m=d.getMonth()+1;
  if(m>11){m=0;y++;}
@@ -1842,11 +1914,9 @@ function graphRange(){
  var fd=parseD(from),td=parseD(to);
  return {from:from,to:to,title:fd.getFullYear()+"年"+(fd.getMonth()+1)+"/"+fd.getDate()+"〜"+(td.getMonth()+1)+"/"+td.getDate()};
 }
-function renderGraph(){
- var r=graphRange();
- $("gTitle").textContent=r.title;
- $("gSegOut").classList.toggle("on",gType==="out");
- $("gSegIn").classList.toggle("on",gType==="in");
+/* v0.3.31: 指定した期間のグラフを組み立てて返すだけ（画面には触らない）。表示中の期間も隣の期間もこれで作る */
+function buildGraph(p){
+ var r=graphRange(p);
  var agg=rangeAgg(r.from,r.to,gType);
  if(gType==="out"){
    var today=todayStr();
@@ -1858,17 +1928,172 @@ function renderGraph(){
    }
  }
  var keys=Object.keys(agg).sort(function(a,b){return agg[b]-agg[a];});
- if(!keys.length){$("graphBody").innerHTML="<div class=\"small\">この期間の記録はまだありません。</div>";return;}
+ if(!keys.length)return {title:r.title,bodyHTML:"<div class=\"small\">この期間の記録はまだありません。</div>"};
  var max=agg[keys[0]];var total=0;keys.forEach(function(k){total+=agg[k];});
  var h="";
  keys.forEach(function(k){
    var pct=Math.max(2,Math.round(agg[k]/max*100));
    var share=total>0?(Math.round(agg[k]/total*1000)/10).toFixed(1):"0.0";
-   h+="<div class=\"gRow\"><div class=\"gCat\">"+k+"</div><div class=\"gBarW\"><div class=\"gBar"+(gType==="in"?" in":"")+"\" style=\"width:"+pct+"%\"></div></div><div class=\"gAmt\">"+fmt(agg[k])+"円</div><div class=\"gPct\">"+share+"%</div></div>";
+   h+="<div class=\"gRow\"><div class=\"gCat\">"+esc(k)+"</div><div class=\"gBarW\"><div class=\"gBar"+(gType==="in"?" in":"")+"\" style=\"width:"+pct+"%\"></div></div><div class=\"gAmt\">"+fmt(agg[k])+"円</div><div class=\"gPct\">"+share+"%</div></div>";
  });
  h+="<div class=\"gRow\" style=\"border-top:2px solid var(--line)\"><div class=\"gCat\"><b>合計</b></div><div class=\"gBarW\" style=\"background:none\"></div><div class=\"gAmt\"><b>"+fmt(total)+"円</b></div><div class=\"gPct\"><b>100%</b></div></div>";
- $("graphBody").innerHTML=h;
+ return {title:r.title,bodyHTML:h};
 }
+function paintGraph(){
+ var g=buildGraph(graphPeriodAt(0));
+ $("gTitle").textContent=g.title;
+ $("gSegOut").classList.toggle("on",gType==="out");
+ $("gSegIn").classList.toggle("on",gType==="in");
+ $("graphBody").innerHTML=g.bodyHTML;
+ releaseGraphHeight();
+}
+/* 描き直し。スライドやドラッグの途中なら、それを片付けてから今の期間を描く（期間の値は動かさない） */
+function renderGraph(){gDrag=null;closeGraphSlide();paintGraph();}
+/* ----- グラフの横スライド（v0.3.31） -----
+   期間の値は、行き先が決まった時（settleGraph）に一度だけ書き換える。アニメーションの終わりでは描き直すだけなので、
+   途中で連打や再描画が入っても二重に進まない */
+var GS_DIST=50;     /* 切り替える移動距離（px）。swipeBind（カレンダー）と同じ値で、これを超えたら切り替え */
+var GS_RATIO=1.5;   /* 横と見なす比（横 > 縦×1.5）。これも swipeBind と同じ */
+var GS_SLOP=10;     /* ここまでの動きはタップとして扱う（px） */
+var GS_FLICK=0.5;   /* 速いはじきと見なす速度（px/ms） */
+var GS_VWIN=100;    /* 速度を測る、離す直前の時間（ms） */
+var gSlide=null;    /* 隣のパネルが出ている間だけ {dir,w,tw,title,body,timer,onEnd} */
+var gDrag=null;     /* 指が触れている間だけ {id,x,y,on,base,s} */
+var gClickGuard=false,gGuardTimer=null,gHeightTimer=null;
+/* 吸着の判定。dx=移動距離（右が正）、v=離した時の速度（px/ms、右が正）。戻り値: -1=前の期間 / 0=元へ戻す / +1=次の期間 */
+function graphSnap(dx,v){
+ var dir=dx<0?1:-1;
+ if(Math.abs(v)>=GS_FLICK&&Math.abs(dx)>=GS_SLOP)return (v<0)===(dx<0)?dir:0;   /* 逆向きにはじいたら戻す */
+ return Math.abs(dx)>GS_DIST?dir:0;
+}
+/* 離す直前 GS_VWIN の間の平均速度。s は [時刻,x] の並びで、最後が離した時点 */
+function graphVelocity(s){
+ var last=s[s.length-1],i=0;
+ while(s[i][0]<last[0]-GS_VWIN)i++;
+ var dt=last[0]-s[i][0];
+ return dt>0?(last[1]-s[i][1])/dt:0;
+}
+function reducedMotion(){
+ try{return !!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);}catch(e){return false;}
+}
+function removeGraphSide(){
+ [gSlide.title,gSlide.body].forEach(function(x){if(x&&x.parentNode)x.parentNode.removeChild(x);});
+}
+/* dir 側の隣の期間を描いて横に並べる。すでに同じ側が出ていれば何もしない。逆側が出ていれば入れ替える（隣は常に1枚） */
+function showGraphSide(dir){
+ if(gSlide&&gSlide.dir===dir)return;
+ var bv=$("gBodyView");
+ if(gSlide)removeGraphSide();
+ else gSlide={w:bv.offsetWidth||0,tw:$("gTitleView").offsetWidth||0,timer:null,onEnd:null};
+ var g=buildGraph(graphPeriodAt(dir)),side=dir>0?"next":"prev";
+ var t=document.createElement("div"),b=document.createElement("div");
+ t.className="mTtl gSide "+side;t.textContent=g.title;t.setAttribute("aria-hidden","true");
+ b.className="gSide "+side;b.innerHTML=g.bodyHTML;b.setAttribute("aria-hidden","true");
+ $("gTitleTrack").appendChild(t);$("gBodyTrack").appendChild(b);
+ gSlide.dir=dir;gSlide.title=t;gSlide.body=b;
+ /* 動かしている間の高さは、大きい方に合わせる */
+ clearTimeout(gHeightTimer);
+ var cur=$("graphBody").offsetHeight||0;
+ if(!bv.style.height){bv.style.height=cur+"px";void bv.offsetHeight;}
+ bv.style.height=Math.max(cur,b.offsetHeight||0)+"px";
+}
+/* 高さを今のパネルに合わせ、落ち着いたら指定を外す（ふだんは自動の高さ） */
+function releaseGraphHeight(){
+ var bv=$("gBodyView");
+ if(!bv.style.height)return;
+ clearTimeout(gHeightTimer);
+ bv.style.height=($("graphBody").offsetHeight||0)+"px";
+ gHeightTimer=setTimeout(function(){bv.style.height="";},250);
+}
+/* 指の位置に合わせる。タイトルは窓の幅が違うので、同じ割合だけ動かす */
+function dragGraphTo(off){
+ if(off)showGraphSide(off<0?1:-1);
+ if(!gSlide||!gSlide.w)return;
+ var x=Math.max(-gSlide.w,Math.min(gSlide.w,off));
+ $("gBodyTrack").style.transform="translateX("+x+"px)";
+ $("gTitleTrack").style.transform="translateX("+(x*gSlide.tw/gSlide.w)+"px)";
+}
+/* 行き先を決めて吸着させる（dir=0 は元の位置へ戻す） */
+function settleGraph(dir){
+ if(dir){showGraphSide(dir);setGraphPeriod(graphPeriodAt(dir));}
+ if(!gSlide)return;
+ if(!gSlide.w||reducedMotion()){finishGraphSlide();return;}
+ var bt=$("gBodyTrack"),tt=$("gTitleTrack");
+ var to=dir>0?"translateX(-100%)":(dir<0?"translateX(100%)":"translateX(0)");
+ bt.classList.add("anim");tt.classList.add("anim");
+ void bt.offsetWidth;
+ bt.style.transform=to;tt.style.transform=to;
+ gSlide.onEnd=function(ev){if(ev.target===bt&&ev.propertyName==="transform")finishGraphSlide();};
+ bt.addEventListener("transitionend",gSlide.onEnd);
+ gSlide.timer=setTimeout(finishGraphSlide,450);   /* transitionend が来ない時の保険 */
+}
+/* 隣のパネルとアニメーションを片付ける（描き直しはしない） */
+function closeGraphSlide(){
+ if(!gSlide)return;
+ var bt=$("gBodyTrack"),tt=$("gTitleTrack");
+ clearTimeout(gSlide.timer);
+ if(gSlide.onEnd)bt.removeEventListener("transitionend",gSlide.onEnd);
+ removeGraphSide();
+ [bt,tt].forEach(function(x){x.classList.remove("anim");x.style.transform="";});
+ gSlide=null;
+}
+/* 動いている途中なら、その場で終わらせて今の期間を描く */
+function finishGraphSlide(){if(gSlide){closeGraphSlide();paintGraph();}}
+/* ‹ › ボタン。前の動きが残っていれば終わらせてから、次の1回を始める */
+function moveGraph(dir){
+ gDrag=null;finishGraphSlide();
+ if(_fadeBusy){setGraphPeriod(graphPeriodAt(dir));renderGraph();return;}   /* モード切替のフェード中は即時（従来どおり） */
+ settleGraph(dir);
+}
+function graphDown(e){
+ if(e.isPrimary===false||e.button)return;
+ clearTimeout(gGuardTimer);gClickGuard=false;
+ if(gDrag&&gDrag.on)finishGraphSlide();   /* 前のドラッグの終わりが届いていない時の保険 */
+ gDrag=_fadeBusy?null:{id:e.pointerId,x:e.clientX,y:e.clientY,on:false,base:0,s:[[e.timeStamp,e.clientX]]};
+}
+function graphMove(e){
+ var d=gDrag;
+ if(!d||e.pointerId!==d.id)return;
+ if(e.pointerType==="mouse"&&!e.buttons){graphCancel(e);return;}   /* 枠の外でボタンを離していた */
+ var dx=e.clientX-d.x,dy=e.clientY-d.y;
+ d.s.push([e.timeStamp,e.clientX]);
+ if(!d.on){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<GS_SLOP)return;
+   gClickGuard=true;
+   if(Math.abs(dy)>=Math.abs(dx)){gDrag=null;return;}      /* 縦が主なら、ブラウザに任せる */
+   if(Math.abs(dx)<=Math.abs(dy)*GS_RATIO)return;          /* 斜めは、まだ決めずに次の動きを待つ */
+   finishGraphSlide();   /* 前の吸着が残っていれば終わらせ、その期間から始める */
+   d.on=true;d.base=dx<0?-GS_SLOP:GS_SLOP;   /* 動き出しで内容が飛ばないよう、遊びの分を引く */
+   try{$("gCard").setPointerCapture(d.id);}catch(x){}
+ }
+ dragGraphTo(dx-d.base);
+}
+function graphUp(e){
+ var d=gDrag;
+ if(d&&e.pointerId!==d.id)return;
+ armGraphGuard();gDrag=null;
+ if(!d||!d.on)return;
+ d.s.push([e.timeStamp,e.clientX]);
+ settleGraph(graphSnap(e.clientX-d.x,graphVelocity(d.s)));
+}
+function graphCancel(e){
+ var d=gDrag;
+ if(d&&e.pointerId!==d.id)return;
+ armGraphGuard();gDrag=null;
+ if(d&&d.on)settleGraph(0);
+}
+/* ドラッグ直後に来るクリックだけを止める。来なければ、少し後か次に触れた時に解除する */
+function armGraphGuard(){
+ if(!gClickGuard)return;
+ clearTimeout(gGuardTimer);
+ gGuardTimer=setTimeout(function(){gClickGuard=false;},400);
+}
+function graphClickGuard(e){
+ if(!gClickGuard)return;
+ gClickGuard=false;e.stopPropagation();e.preventDefault();
+}
+/* 月末モードの表示月を、カレンダーの表示月に合わせる（一方向。グラフからカレンダーは動かさない） */
+function syncGraphMonth(){if(gMode==="month"){gY=calY;gM=calM;}}
 /* ===== 設定 ===== */
 var editingFixedId=null;
 function patternText(fx){
@@ -1902,7 +2127,7 @@ function renderSettings(){
  /* 固定費リスト */
  var h="";
  S.fixed.forEach(function(fx){
-   h+="<div class=\"sItem\"><span>"+(fx.type==="in"?"収入":"支出")+"："+fx.cat+"（"+patternText(fx)+"）"+(fx.end?"<br><span class=\"small\">期限："+fx.end+"まで</span>":"")+(fx.memo?"<br><span class=\"small\">"+fx.memo+"</span>":"")+"</span>"
+   h+="<div class=\"sItem\"><span>"+(fx.type==="in"?"収入":"支出")+"："+esc(fx.cat)+"（"+patternText(fx)+"）"+(fx.end?"<br><span class=\"small\">期限："+fx.end+"まで</span>":"")+(fx.memo?"<br><span class=\"small\">"+esc(fx.memo)+"</span>":"")+"</span>"
      +"<span><button data-fxedit=\""+fx.id+"\" style=\"margin-right:6px\">編集</button><button data-fxdel=\""+fx.id+"\">削除</button></span></div>"
      +"<div class=\"sItem\" style=\"padding-top:0;border-bottom:1px solid var(--line)\"><span class=\"small\">金額</span><span class=\"sVal\">"+fmt(fx.amount)+"円</span></div>";
  });
@@ -1919,7 +2144,7 @@ function renderCatList(t){
  var el=$(t==="out"?"catOutList":"catInList");
  var h="";
  list.forEach(function(c){
-   h+="<div class=\"sItem\"><span>"+c+"</span><button data-catdel=\""+t+":"+c+"\">削除</button></div>";
+   h+="<div class=\"sItem\"><span>"+esc(c)+"</span><button data-catdel=\""+t+":"+esc(c)+"\">削除</button></div>";
  });
  el.innerHTML=h;
  var bs=el.querySelectorAll("[data-catdel]");
@@ -2035,7 +2260,8 @@ function maybeSyncBackup(manual){
  }
  return syncBackup(manual);
 }
-function syncBackup(manual){
+/* v0.3.30: force=true は、記録が大きく減る上書き（shrink）を利用者が了承した後の送り直しだけで使う */
+function syncBackup(manual,force){
  var nf=false;
  try{nf=hasNonFinite(S);}catch(e){nf=false;}
  if(nf){var m0=syncMeta();m0.lastStatus="失敗";m0.unsynced=true;saveSyncMeta(m0);renderSyncStatus();if(manual)toast("バックアップに失敗しました");return Promise.resolve(false);}
@@ -2043,7 +2269,9 @@ function syncBackup(manual){
  var ctl=(typeof AbortController!=="undefined")?new AbortController():null;
  var tmo=null;
  var timeoutP=new Promise(function(res,rej){tmo=setTimeout(function(){try{if(ctl)ctl.abort();}catch(e){}rej(new Error("timeout"));},SYNC_TIMEOUT);});
- var opts={method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:S.settings.syncToken,action:"backup",at:new Date().toISOString(),state:S})};
+ var payload={token:S.settings.syncToken,action:"backup",at:new Date().toISOString(),state:S};
+ if(force)payload.force=true;
+ var opts={method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(payload)};
  if(ctl)opts.signal=ctl.signal;
  var req=fetch(S.settings.syncUrl,opts).then(function(r){return r.json();});
  return Promise.race([req,timeoutP])
@@ -2057,6 +2285,12 @@ function syncBackup(manual){
      m.unsynced=(JSON.stringify(S)!==raw);
      saveSyncMeta(m);
      renderSyncStatus();if(manual)toast("バックアップしました");return true;
+   }
+   /* 記録が大きく減る上書きを GAS が止めた。了承されたら関数頭からやり直す（1回だけ。force の応答がまた shrink なら通常の失敗） */
+   if(j&&j.error==="shrink"&&!force){
+     if(confirm("クラウドのバックアップには記録が "+j.current+"件あります。今回の内容（"+j.incoming+"件）で上書きすると、記録が大きく減ります。上書きしますか？"))return syncBackup(manual,true);
+     var ms=syncMeta();ms.lastStatus="上書きをやめました";ms.unsynced=true;saveSyncMeta(ms);
+     renderSyncStatus();if(manual)toast("上書きをやめました");return false;
    }
    throw new Error((j&&j.error)||"ng");
  })
@@ -2094,23 +2328,35 @@ function bootRestoreFromCloud(){
   return "restored";
  }).catch(function(){clearTimeout(tmo);return "failed";});
 }
-function syncRestore(){
+/* v0.3.30: fromDate（YYYY-MM-DD）があれば、その日の日次コピーから復元する。無ければ従来どおりクラウドの最新から */
+function syncRestore(fromDate){
  if(!syncConfigured()){toast("同期URLと合言葉を設定してください");return;}
  var url=S.settings.syncUrl+(S.settings.syncUrl.indexOf("?")>=0?"&":"?")+"action=latest&token="+encodeURIComponent(S.settings.syncToken);
+ if(fromDate)url+="&from="+encodeURIComponent(fromDate);
  fetch(url).then(function(r){return r.json();}).then(function(j){
-   if(!j||!j.ok){toast("復元データの取得に失敗しました");return;}
-   if(!j.state){toast("クラウドにバックアップがありません");return;}
+   if(!j||!j.ok){toast((fromDate&&j&&j.error==="snapshot not found")?"その日のコピーはありません":"復元データの取得に失敗しました");return;}
+   /* 古い GAS は from を無視して最新を返す。日次コピーの印（snapshot。「M月D日」）が無いか、頼んだ日と違えば、頼んだ日の内容とは言えないので止める */
+   var fd=fromDate?parseD(fromDate):null;
+   if(fd&&j.snapshot!==(fd.getMonth()+1)+"月"+fd.getDate()+"日"){toast("サーバー側が古いため、日付指定の復元はできません");return;}
+   if(!j.state){toast(fromDate?"その日のコピーはありません":"クラウドにバックアップがありません");return;}
    if(!Array.isArray(j.state.entries)||!_isPlain(j.state.settings)){toast("復元データの形が正しくないため、復元を中止しました");return;}
-   if(!confirm("クラウドのバックアップ（"+(j.at||"")+"）で復元します。今の端末のデータは置き換わります。よろしいですか？"))return;
+   var ask="クラウドのバックアップ（"+(j.at||"")+"）で復元します。今の端末のデータは置き換わります。よろしいですか？";
+   if(fd){
+     ask=fd.getFullYear()+"年"+(fd.getMonth()+1)+"月"+fd.getDate()+"日の日次コピー"+(j.at?"（保存日時 "+fmtLocalTime(j.at)+"）":"")+"から復元します。"
+       +"この端末の現在の内容は復元内容に置き換わります。その後の自動バックアップで、クラウドの最新も置き換わります。直近の日次コピーより後に入力した内容は、元に戻せないことがあります。よろしいですか？";
+   }
+   if(!confirm(ask))return;
    var ig=ingest(j.state);
    if(!ig.ok){toast("復元データの形が正しくないため、復元を中止しました");return;}
    S=keepDeviceSettings(ig.state,S);
    syncOpenFlags();
    saveState();
    if(saveFailed){toast("復元しましたが保存に失敗しました。再読み込みしないでください");return;}
-   /* 復元した内容はクラウドと同じ。未同期ではない（再読み込み後の起動表示にそのまま出る） */
+   /* 最新からの復元なら、内容はクラウドと同じなので未同期ではない。日付指定の復元では、クラウドの最新は別の内容のままなので、
+      未同期の印を立て、lastHash（最後に送った内容）は触らない（再読み込み後の起動表示にそのまま出る） */
    var mr=syncMeta();var nowR=new Date().toISOString();
-   mr.unsynced=false;mr.lastSyncAt=nowR;mr.lastHash=stateHash(JSON.stringify(S));
+   if(fromDate)mr.unsynced=true;
+   else{mr.unsynced=false;mr.lastSyncAt=nowR;mr.lastHash=stateHash(JSON.stringify(S));}
    saveSyncMeta(mr);
    location.reload();
  }).catch(function(){toast("復元データの取得に失敗しました");});
@@ -2132,7 +2378,9 @@ function initBody(){
  var now=new Date();calY=now.getFullYear();calM=now.getMonth();gY=calY;gM=calM;
  gMode=(S.settings.graphMode==="month")?"month":"cycle";
  gCycleStart=cycleStartOf(todayStr());
- $("inDate").value=todayStr();
+ inputToday=todayStr();$("inDate").value=inputToday;
+ /* v0.3.30: 手で日付を直したら、選択中の日も揃える。編集中は、やめた時に選択だけが動くのを避けるため揃えない（更新時に揃える） */
+ $("inDate").addEventListener("change",function(){if(!editingId)syncSelDay(this.value);});
  buildPad();buildWheel(0);updAmt();
  $("segOut").addEventListener("click",function(){setType("out");});
  $("segIn").addEventListener("click",function(){setType("in");});
@@ -2141,6 +2389,7 @@ function initBody(){
  $("btnDelete").addEventListener("click",deleteEntry);
  $("btnCancelEdit").addEventListener("click",cancelEdit);
  $("tabInput").addEventListener("click",function(){
+   rollInputDate();
    /* v0.3.29: カレンダーで選択中の日を入力の日付にする。編集中は編集中の日付を守る。入力途中の金額・メモは消さない */
    if(!editingId&&selDay){$("inDate").value=selDay;returnToDay=selDay;}
    showView("input");
@@ -2151,7 +2400,8 @@ function initBody(){
    if(!document.hidden)onVisibleAgain();
  });
  $("tabCal").addEventListener("click",navCalTap);
- $("tabGraph").addEventListener("click",function(){showView("graph");});
+ /* v0.3.31: 別の画面から入った時だけ、月末モードの表示月をカレンダーに合わせる */
+ $("tabGraph").addEventListener("click",function(){if(curView!=="graph")syncGraphMonth();showView("graph");});
  $("tabSet").addEventListener("click",function(){showView("set");});
  /* v0.3.24: 開閉はカード全体で受ける（前の周期ボタンは stopPropagation 済みで閉じる対象外） */
  $("mfCard").addEventListener("click",toggleMf);
@@ -2167,23 +2417,17 @@ function initBody(){
    selDay=nd;var sdd=parseD(nd);calY=sdd.getFullYear();calM=sdd.getMonth();
    renderCal();
  });
- $("gPrev").addEventListener("click",function(){
-   fadeSwap([$("graphBody"),$("gTitle")],function(){
-     if(gMode==="month"){gM--;if(gM<0){gM=11;gY--;}}
-     else{var d=parseD(gCycleStart||cycleStartOf(todayStr()));var y=d.getFullYear(),m=d.getMonth()-1;if(m<0){m=11;y--;}gCycleStart=paydayInMonth(y,m);}
-     renderGraph();
-   });
- });
- $("gNext").addEventListener("click",function(){
-   fadeSwap([$("graphBody"),$("gTitle")],function(){
-     if(gMode==="month"){gM++;if(gM>11){gM=0;gY++;}}
-     else{var d=parseD(gCycleStart||cycleStartOf(todayStr()));var y=d.getFullYear(),m=d.getMonth()+1;if(m>11){m=0;y++;}gCycleStart=paydayInMonth(y,m);}
-     renderGraph();
-   });
- });
+ $("gPrev").addEventListener("click",function(){moveGraph(-1);});
+ $("gNext").addEventListener("click",function(){moveGraph(1);});
+ $("gCard").addEventListener("pointerdown",graphDown);
+ $("gCard").addEventListener("pointermove",graphMove);
+ $("gCard").addEventListener("pointerup",graphUp);
+ $("gCard").addEventListener("pointercancel",graphCancel);
+ $("gCard").addEventListener("click",graphClickGuard,true);   /* 中のボタンより先に受ける（capture） */
  $("gTitle").addEventListener("click",function(){
+   finishGraphSlide();
    fadeSwap([$("graphBody"),$("gTitle")],function(){
-     if(gMode==="cycle"){gMode="month";var n2=new Date();gY=n2.getFullYear();gM=n2.getMonth();}
+     if(gMode==="cycle"){gMode="month";syncGraphMonth();}
      else{gMode="cycle";gCycleStart=cycleStartOf(todayStr());}
      S.settings.graphMode=gMode;saveState();renderGraph();
    });
@@ -2218,6 +2462,11 @@ function initBody(){
  $("syncAuto").addEventListener("change",function(){S.settings.syncAuto=this.checked;saveState();renderSyncStatus();});
  $("btnSyncNow").addEventListener("click",function(){syncBackup(true);});
  $("btnSyncRestore").addEventListener("click",function(){syncRestore();});
+ $("btnSyncRestoreFrom").addEventListener("click",function(){
+   var v=$("restoreDate").value;
+   if(!v){toast("日付を選んでください");return;}
+   syncRestore(v);
+ });
  /* v0.3.26: 起動直後の自動バックアップ判定（旧2.5秒）は廃止。送信は保存成功の後だけ（入力起点） */
  $("noticeClose").addEventListener("click",hideNotice);
  renderSyncInd();   /* 起動時はメタの状態をそのまま表示（送信はしない） */
