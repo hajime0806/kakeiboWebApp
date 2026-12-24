@@ -7,7 +7,7 @@
    版を上げる時は VERSION も同じ版数に更新する（古いキャッシュは有効化時に消える）。 */
 "use strict";
 
-var VERSION = "v0.3.31";
+var VERSION = "v0.3.32";
 var CACHE_PREFIX = "kakeibo-";
 var CACHE_NAME = CACHE_PREFIX + VERSION;
 /* アプリ本体。取れなければインストールを失敗させる（本体なしでは意味がないため） */

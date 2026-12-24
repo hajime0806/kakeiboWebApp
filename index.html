@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.31</title>
+<title>家計簿 v0.3.32</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -194,7 +194,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.31（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.32（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -1855,8 +1855,8 @@ function jumpTo(ds){
  selDay=ds;calY=d.getFullYear();calM=d.getMonth();fcShowPrev=false;
  renderCal();
 }
-/* ===== グラフ ===== */
-var gY,gM,gType="out",gMode="cycle",gCycleStart=null;
+/* ===== グラフ（v0.3.32: 月末集計のみ。gY/gM は表示中の年・月。月は0始まり） ===== */
+var gY,gM,gType="out";
 function rangeAgg(fromStr,toStr,type){
  var agg={};
  S.entries.forEach(function(e){
@@ -1884,35 +1884,16 @@ function cycleStartOf(ds){
  if(m<0){m=11;y--;}
  return paydayInMonth(y,m);
 }
-/* v0.3.31: 表示中の期間から delta 個ずらした期間（0=表示中、-1=前、+1=次）。グローバルは書き換えない。
-   月末モードは {y,m}、給料日間モードは {cs}（周期の開始日） */
+/* v0.3.31: 表示中の月から delta か月ずらした月 {y,m}（0=表示中、-1=前、+1=次）。グローバルは書き換えない */
 function graphPeriodAt(delta){
- if(gMode==="month"){
-   var md=new Date(gY,gM+delta,1);
-   return {y:md.getFullYear(),m:md.getMonth()};
- }
- var cs=gCycleStart||cycleStartOf(todayStr());
- if(!delta)return {cs:cs};
- var c=parseD(cs),cd=new Date(c.getFullYear(),c.getMonth()+delta,1);
- return {cs:paydayInMonth(cd.getFullYear(),cd.getMonth())};
+ var md=new Date(gY,gM+delta,1);
+ return {y:md.getFullYear(),m:md.getMonth()};
 }
-function setGraphPeriod(p){
- if(gMode==="month"){gY=p.y;gM=p.m;}
- else gCycleStart=p.cs;
-}
+function setGraphPeriod(p){gY=p.y;gM=p.m;}
 function graphRange(p){
  if(!p)p=graphPeriodAt(0);
- if(gMode==="month"){
-   var prefix=p.y+"-"+pad2(p.m+1)+"-";
-   return {from:prefix+"01",to:prefix+pad2(daysInMonth(p.y,p.m)),title:p.y+"年"+(p.m+1)+"月"};
- }
- var from=p.cs;
- var d=parseD(from);
- var y=d.getFullYear(),m=d.getMonth()+1;
- if(m>11){m=0;y++;}
- var to=addDays(paydayInMonth(y,m),-1);
- var fd=parseD(from),td=parseD(to);
- return {from:from,to:to,title:fd.getFullYear()+"年"+(fd.getMonth()+1)+"/"+fd.getDate()+"〜"+(td.getMonth()+1)+"/"+td.getDate()};
+ var prefix=p.y+"-"+pad2(p.m+1)+"-";
+ return {from:prefix+"01",to:prefix+pad2(daysInMonth(p.y,p.m)),title:p.y+"年"+(p.m+1)+"月"};
 }
 /* v0.3.31: 指定した期間のグラフを組み立てて返すだけ（画面には触らない）。表示中の期間も隣の期間もこれで作る */
 function buildGraph(p){
@@ -2042,14 +2023,13 @@ function finishGraphSlide(){if(gSlide){closeGraphSlide();paintGraph();}}
 /* ‹ › ボタン。前の動きが残っていれば終わらせてから、次の1回を始める */
 function moveGraph(dir){
  gDrag=null;finishGraphSlide();
- if(_fadeBusy){setGraphPeriod(graphPeriodAt(dir));renderGraph();return;}   /* モード切替のフェード中は即時（従来どおり） */
  settleGraph(dir);
 }
 function graphDown(e){
  if(e.isPrimary===false||e.button)return;
  clearTimeout(gGuardTimer);gClickGuard=false;
  if(gDrag&&gDrag.on)finishGraphSlide();   /* 前のドラッグの終わりが届いていない時の保険 */
- gDrag=_fadeBusy?null:{id:e.pointerId,x:e.clientX,y:e.clientY,on:false,base:0,s:[[e.timeStamp,e.clientX]]};
+ gDrag={id:e.pointerId,x:e.clientX,y:e.clientY,on:false,base:0,s:[[e.timeStamp,e.clientX]]};
 }
 function graphMove(e){
  var d=gDrag;
@@ -2092,8 +2072,8 @@ function graphClickGuard(e){
  if(!gClickGuard)return;
  gClickGuard=false;e.stopPropagation();e.preventDefault();
 }
-/* 月末モードの表示月を、カレンダーの表示月に合わせる（一方向。グラフからカレンダーは動かさない） */
-function syncGraphMonth(){if(gMode==="month"){gY=calY;gM=calM;}}
+/* グラフの表示月を、カレンダーの表示月に合わせる（一方向。グラフからカレンダーは動かさない） */
+function syncGraphMonth(){gY=calY;gM=calM;}
 /* ===== 設定 ===== */
 var editingFixedId=null;
 function patternText(fx){
@@ -2376,8 +2356,6 @@ function initBody(){
  loadState();
  generateFixed();
  var now=new Date();calY=now.getFullYear();calM=now.getMonth();gY=calY;gM=calM;
- gMode=(S.settings.graphMode==="month")?"month":"cycle";
- gCycleStart=cycleStartOf(todayStr());
  inputToday=todayStr();$("inDate").value=inputToday;
  /* v0.3.30: 手で日付を直したら、選択中の日も揃える。編集中は、やめた時に選択だけが動くのを避けるため揃えない（更新時に揃える） */
  $("inDate").addEventListener("change",function(){if(!editingId)syncSelDay(this.value);});
@@ -2400,7 +2378,7 @@ function initBody(){
    if(!document.hidden)onVisibleAgain();
  });
  $("tabCal").addEventListener("click",navCalTap);
- /* v0.3.31: 別の画面から入った時だけ、月末モードの表示月をカレンダーに合わせる */
+ /* v0.3.31: 別の画面から入った時だけ、表示月をカレンダーに合わせる */
  $("tabGraph").addEventListener("click",function(){if(curView!=="graph")syncGraphMonth();showView("graph");});
  $("tabSet").addEventListener("click",function(){showView("set");});
  /* v0.3.24: 開閉はカード全体で受ける（前の周期ボタンは stopPropagation 済みで閉じる対象外） */
@@ -2424,14 +2402,6 @@ function initBody(){
  $("gCard").addEventListener("pointerup",graphUp);
  $("gCard").addEventListener("pointercancel",graphCancel);
  $("gCard").addEventListener("click",graphClickGuard,true);   /* 中のボタンより先に受ける（capture） */
- $("gTitle").addEventListener("click",function(){
-   finishGraphSlide();
-   fadeSwap([$("graphBody"),$("gTitle")],function(){
-     if(gMode==="cycle"){gMode="month";syncGraphMonth();}
-     else{gMode="cycle";gCycleStart=cycleStartOf(todayStr());}
-     S.settings.graphMode=gMode;saveState();renderGraph();
-   });
- });
  $("gSegOut").addEventListener("click",function(){gType="out";renderGraph();});
  $("gSegIn").addEventListener("click",function(){gType="in";renderGraph();});
  /* 設定 */
@@ -2510,7 +2480,7 @@ function bootExtras(){
   bootRestorePending=false;
   bootRestoreFromCloud().then(function(res){
    if(res==="restored"){
-    generateFixed();gMode=(S.settings.graphMode==="month")?"month":"cycle";buildWheel(0);showView(curView);
+    generateFixed();buildWheel(0);showView(curView);
     showNotice(bootRestoreSnapshot?("保存データが読めなかったため、"+bootRestoreSnapshot+"のバックアップから復元しました"):"保存データが読めなかったため、クラウドの最新バックアップから復元しました");
    }else if(res==="kept"){
     showNotice("保存データが読めなかったため、空の状態から始めています。クラウドからの復元は見送りました");
