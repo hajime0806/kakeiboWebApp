@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.34</title>
+<title>家計簿 v0.3.35</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -175,6 +175,23 @@ table.cal .dOut{color:var(--red);font-size:10px;text-align:right;display:block}
 .btn.primary{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700}
 select,input[type=text],input[type=date],input[type=number]{font-family:inherit}
 textarea{width:calc(100% - 20px);margin:0 10px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;height:90px;background:#141824;color:var(--ink)}
+/* v0.3.35: 設定は、入口の一覧とパネルに分ける（パネルの出し分けは .view / .view.on を使う）。
+   sTop=パネルの上に固定する帯（小ヘッダーと、カテゴリーの追加欄）。上の header の高さ（--hdH。JS が測る）の分だけ下げて留める */
+.sTop{position:sticky;top:var(--hdH,72px);z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
+.sBar{display:grid;grid-template-columns:88px minmax(0,1fr) 88px;align-items:center;min-height:52px;padding:4px 10px}
+.sBar b{grid-column:2;font-size:16px;text-align:center}
+.sBar button{justify-self:start;min-width:44px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:#1d2231;color:var(--ink);font-family:inherit;font-size:18px;white-space:nowrap}
+.sBar b+button{justify-self:end;background:var(--blue);border-color:var(--blue);color:#fff;font-size:15px;font-weight:700}
+.sAdd{display:flex;align-items:center;gap:8px;padding:0 10px 8px}
+.sAdd input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px;background:#141824;color:var(--ink)}
+.sAdd .btn{flex:none;width:auto;min-height:44px;margin:0}
+/* 押せる行（入口の一覧と、固定費の一覧）。.sItem の余白まで押せるようにする */
+.sNav{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;gap:8px;margin:-13px 0 -13px -14px;padding:13px 0 13px 14px;border:0;background:transparent;color:inherit;font-family:inherit;font-size:15px;text-align:left}
+.sNav:last-child{margin-right:-14px;padding-right:14px}
+.sNav>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.sNav .sVal{flex:none;font-variant-numeric:tabular-nums}
+.sNav::after{content:"›";color:var(--mut);font-size:18px}
+.sItem [data-fxdel]{flex:none;min-width:44px;min-height:44px;margin:-8px 0 -8px 12px;border:0;background:transparent;color:var(--red);font-family:inherit;font-size:14px}
 /* タブ */
 nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;width:calc(100% - 20px);max-width:460px;background:rgba(18,21,32,.94);backdrop-filter:blur(8px);border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.5);display:flex;z-index:30;padding:6px}
 nav.tabs button{flex:1;border:0;background:transparent;padding:8px 0 6px;font-size:11px;color:#7c8699;border-radius:999px;display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -219,7 +236,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.34（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.35（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -372,23 +389,43 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 </div>
 
 <!-- 設定 -->
+<!-- v0.3.35: 入口の一覧（setHome）と、項目ごとのパネル。一度に1つだけ .on を付ける（showSetPanel） -->
 <section class="view" id="viewSet">
-  <div class="sHead">基本設定</div>
+  <div class="view on" id="setHome">
+    <div class="sItem"><button class="sNav" id="setBasicGo" type="button"><span>基本設定</span><span class="sVal" id="setBasicVal"></span></button></div>
+    <div class="sItem"><button class="sNav" id="setFixedGo" type="button"><span>固定費・定期収入</span><span class="sVal" id="setFixedVal"></span></button></div>
+    <div class="sItem"><button class="sNav" id="setCatOutGo" type="button"><span>カテゴリー（支出）</span><span class="sVal" id="setCatOutVal"></span></button></div>
+    <div class="sItem"><button class="sNav" id="setCatInGo" type="button"><span>カテゴリー（収入）</span><span class="sVal" id="setCatInVal"></span></button></div>
+    <div class="sItem"><button class="sNav" id="setBackupGo" type="button"><span>バックアップ</span><span class="sVal">同期・書き出し</span></button></div>
+    <div class="sItem"><button class="sNav" id="setBsGo" type="button"><span>貸借対照表</span><span class="sVal" id="setBsVal"></span></button></div>
+  </div>
+
+  <div class="view" id="setBasic">
+  <div class="sTop"><div class="sBar"><button id="setBasicBack" type="button" aria-label="戻る">‹</button><b>基本設定</b></div></div>
   <div class="sItem"><span>開始残高（運用開始日の朝）</span><input type="number" id="setOpening" inputmode="numeric"></div>
   <div class="bsNote" id="openingNote" style="display:none;padding:6px 14px 10px"></div>
   <div class="sItem"><span>給料日</span><span><input type="number" id="setPayday" min="1" max="28" style="width:64px"> 日</span></div>
   <div class="sItem"><span>食費の日額見込み（予測用）</span><input type="number" id="setFood" inputmode="numeric"></div>
   <div class="sItem"><span>月の開始日</span><span class="sVal">1日（確定）</span></div>
   <button class="btn primary" id="btnSaveSettings" type="button">設定を保存</button>
+  </div>
 
-  <div class="sHead">貸借対照表</div>
+  <div class="view" id="setBs">
+  <div class="sTop"><div class="sBar"><button id="setBsBack" type="button" aria-label="戻る">‹</button><b>貸借対照表</b></div></div>
   <div class="sItem"><span>年次にする月</span><select id="setBsMonth" style="border:1px solid var(--line);border-radius:8px;padding:7px;background:#141824;color:var(--ink)">
     <option value="1">1月末</option><option value="2">2月末</option><option value="3">3月末</option><option value="4">4月末</option><option value="5">5月末</option><option value="6">6月末</option><option value="7">7月末</option><option value="8">8月末</option><option value="9">9月末</option><option value="10">10月末</option><option value="11">11月末</option><option value="12">12月末</option>
   </select></div>
+  </div>
 
-  <div class="sHead">固定費・定期収入</div>
+  <div class="view" id="setFixed">
+  <div class="sTop"><div class="sBar"><button id="setFixedBack" type="button" aria-label="戻る">‹</button><b>固定費・定期収入</b><button id="setFixedAdd" type="button">＋追加</button></div></div>
   <div id="fixedList"></div>
-  <div class="card" id="fxForm" style="scroll-margin-top:110px">
+  </div>
+
+  <!-- 固定費のフォーム。左上の ✕ が「やめる」、右上の ✓ が「保存」 -->
+  <div class="view" id="setFxForm">
+  <div class="sTop"><div class="sBar"><button id="btnCancelFixed" type="button" aria-label="やめる">✕</button><b id="fxTitle">固定費を追加</b><button id="btnAddFixed" type="button" aria-label="保存">✓</button></div></div>
+  <div class="card" id="fxForm">
     <div class="fRow"><label>種別</label><select id="fxType"><option value="out">支出</option><option value="in">収入</option></select></div>
     <div class="fRow"><label>分類</label><select id="fxCat"></select></div>
     <div class="fRow"><label>金額</label><input type="number" id="fxAmt" inputmode="numeric" placeholder="円"></div>
@@ -406,23 +443,29 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
     <div class="fRow"><label>開始日</label><input type="date" id="fxStart"></div>
     <div class="fRow"><label>終了日</label><input type="date" id="fxEnd"></div>
     <div class="small" style="padding:0 2px 8px">終了日は空欄なら終わりなし。入れた場合はその日までで繰り返しが止まります。</div>
-    <button class="saveBtn" id="btnAddFixed" type="button">固定費を追加</button>
-    <button class="cancelBtn" id="btnCancelFixed" type="button" style="display:none">固定費の編集をやめる</button>
+  </div>
   </div>
 
-  <div class="sHead">カテゴリー（支出）</div>
+  <div class="view" id="setCatOut">
+  <div class="sTop">
+    <div class="sBar"><button id="setCatOutBack" type="button" aria-label="戻る">‹</button><b>カテゴリー（支出）</b></div>
+    <div class="sAdd"><input type="text" id="newCatOut" placeholder="支出カテゴリー名" aria-label="支出カテゴリー名"><button class="btn primary" id="btnAddCatOut" type="button">追加</button></div>
+  </div>
   <div id="catOutList"></div>
-  <div class="card">
-    <div class="fRow"><label>追加</label><input type="text" id="newCatOut" placeholder="支出カテゴリー名"></div>
-    <button class="btn" id="btnAddCatOut" type="button">支出カテゴリーを追加</button>
-  </div>
-  <div class="sHead">カテゴリー（収入）</div>
-  <div id="catInList"></div>
-  <div class="card">
-    <div class="fRow"><label>追加</label><input type="text" id="newCatIn" placeholder="収入カテゴリー名"></div>
-    <button class="btn" id="btnAddCatIn" type="button">収入カテゴリーを追加</button>
   </div>
 
+  <div class="view" id="setCatIn">
+  <div class="sTop">
+    <div class="sBar"><button id="setCatInBack" type="button" aria-label="戻る">‹</button><b>カテゴリー（収入）</b></div>
+    <div class="sAdd"><input type="text" id="newCatIn" placeholder="収入カテゴリー名" aria-label="収入カテゴリー名"><button class="btn primary" id="btnAddCatIn" type="button">追加</button></div>
+  </div>
+  <div id="catInList"></div>
+  </div>
+
+  <div class="view" id="setBackup">
+  <div class="sTop"><div class="sBar"><button id="setBackupBack" type="button" aria-label="戻る">‹</button><b>バックアップ</b></div></div>
+  <!-- 同期のまとまり。試用版のビルドは、この単位で隠す -->
+  <div id="syncBlock">
   <div class="sHead">スプレッドシート同期</div>
   <div class="card">
     <div class="fRow"><label>同期URL</label><input type="text" id="syncUrl" placeholder="GASのウェブアプリURL"></div>
@@ -435,6 +478,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
     <div class="fRow"><label>日付</label><input type="date" id="restoreDate"></div>
     <button class="btn" id="btnSyncRestoreFrom" type="button">この日のコピーから戻す</button>
   </div>
+  </div>
 
   <div class="sHead">データ</div>
   <button class="btn" id="btnExport" type="button">バックアップを書き出す（JSON）</button>
@@ -442,6 +486,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
   <button class="btn" id="btnImport" type="button">貼り付けたJSONから復元</button>
   <button class="btn danger" id="btnReset" type="button">全データを初期化</button>
   <div class="small" style="padding:4px 14px 20px">v0.3.2：端末内保存＋スプレッドシート自動バックアップ対応。</div>
+  </div>
 </section>
 
 <nav class="tabs">
@@ -935,6 +980,8 @@ var _foodCycCache={};
    days（今日より後の日々）は foodAllocFor の配分先で、base とは別。
    v0.3.33-b: 月末の実際の残高が入っている月の日は、対象日数と記録日数（input）の両方から外す。付け忘れた食費は差額に含まれているので、数えると二重に引く */
 function foodCycleInfo(cs){
+ /* v0.3.35: 記録が1件も無い間は、見込みを出さない */
+ if(!S.entries.length)return {start:cs,end:addDays(nextPaydayStr(cs),-1),days:[],base:0,input:0,total:0};
  var cov=foodCoveredDates();
  var today=todayStr();
  var oldest=oldestEntryDate();
@@ -1187,6 +1234,8 @@ var toastTimer=null;
 function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove("show");},1600);}
 var curView="cal";
 function showView(v){
+ /* v0.3.35: 打ちかけの欄（change で保存）を、画面を切り替える前に保存させる */
+ var ae=document.activeElement; if(ae&&ae.blur)ae.blur();
  if(v!=="input")returnToDay=null;
  curView=v;
  var views={input:"viewInput",cal:"viewCal",graph:"viewGraph",set:"viewSet",bs:"viewBs"};
@@ -1200,7 +1249,7 @@ function showView(v){
  if(v==="bs")renderBs();
  if(v==="cal")renderCal();
  if(v==="graph")renderGraph();
- if(v==="set")renderSettings();
+ if(v==="set")showSetPanel("home");   /* v0.3.35: 設定は、いつも入口の一覧から */
 }
 /* ===== 入力 ===== */
 var inType="out",amtStr="",selCatIdx=0,editingId=null;
@@ -1661,7 +1710,10 @@ function renderForecast(){
    $("fcSubRow").style.display="";
    $("fcSub").textContent=(subF>=0?"+":"")+fmt(subF)+" 円";
    $("fcOut").textContent="-"+fmt(f.fixedOut-(f.fixedOutAct||0))+" 円";
-   $("fcFoodL").textContent="食費見込（"+f.foodBase+"日−"+f.foodInput+"日）";$("fcFood").textContent="-"+fmt(f.foodTotal)+" 円";
+   /* v0.3.35: 記録が1件も無い間（foodCycleInfo のガードと同じ条件）は、日数の内訳と「-0 円」を出さない。
+      days が空かどうかでは見ない（記録があっても、周期の最終日には空になる） */
+   if(!S.entries.length){$("fcFoodL").textContent="食費見込";$("fcFood").textContent="0 円";}
+   else{$("fcFoodL").textContent="食費見込（"+f.foodBase+"日−"+f.foodInput+"日）";$("fcFood").textContent="-"+fmt(f.foodTotal)+" 円";}
    var fFut=f.foodFuture||0;
    $("fcFoodFutRow").style.display=fFut>0?"":"none";
    if(fFut>0)$("fcFoodFut").textContent="-"+fmt(fFut)+" 円";
@@ -2542,6 +2594,22 @@ function shiftSnaps(before){
  });
 }
 /* ===== 設定 ===== */
+/* v0.3.35: 設定の中のパネル。入口（home）へ戻る時は描き直すので、保存していない基本設定の入力は残らない */
+var SET_PANELS={home:"setHome",basic:"setBasic",fixed:"setFixed",form:"setFxForm",catOut:"setCatOut",catIn:"setCatIn",backup:"setBackup",bs:"setBs"};
+function showSetPanel(p){
+ /* 打ちかけの同期URL・合言葉（change で保存）を、描き直しで書き戻す前に保存させる */
+ var ae=document.activeElement; if(ae&&ae.blur)ae.blur();
+ for(var k in SET_PANELS)$(SET_PANELS[k]).classList.toggle("on",k===p);
+ if(p==="home")renderSettings();
+ if(curView!=="set")return;
+ fitSetTop();
+ if(typeof window!=="undefined"&&window.scrollTo)window.scrollTo(0,0);
+}
+/* パネルの上の帯を、header のすぐ下で留める。header の高さは、版数の行の折り返しで変わるので測る */
+function fitSetTop(){
+ var hd=$("hTitle").parentNode;
+ if(hd&&hd.offsetHeight)$("viewSet").style.setProperty("--hdH",hd.offsetHeight+"px");
+}
 var editingFixedId=null;
 function patternText(fx){
  if(fx.kind==="monthly")return "毎月"+fx.day+"日";
@@ -2579,12 +2647,17 @@ function renderSettings(){
  $("syncAuto").checked=S.settings.syncAuto!==false;
  $("setBsMonth").value=String(bsYearMonth());
  renderSyncStatus();renderIngestDiag();
- /* 固定費リスト */
+ /* v0.3.35: 入口の一覧の、右側の値 */
+ $("setBasicVal").textContent="給料日 "+(S.settings.payday||15)+"日";
+ $("setFixedVal").textContent=S.fixed.length+"件";
+ $("setCatOutVal").textContent=S.catsOut.length+"件";
+ $("setCatInVal").textContent=S.catsIn.length+"件";
+ $("setBsVal").textContent="年次は"+bsYearMonth()+"月末";
+ /* 固定費リスト（v0.3.35: 行を押すと編集） */
  var h="";
  S.fixed.forEach(function(fx){
-   h+="<div class=\"sItem\"><span>"+(fx.type==="in"?"収入":"支出")+"："+esc(fx.cat)+"（"+patternText(fx)+"）"+(fx.end?"<br><span class=\"small\">期限："+fx.end+"まで</span>":"")+(fx.memo?"<br><span class=\"small\">"+esc(fx.memo)+"</span>":"")+"</span>"
-     +"<span><button data-fxedit=\""+fx.id+"\" style=\"margin-right:6px\">編集</button><button data-fxdel=\""+fx.id+"\">削除</button></span></div>"
-     +"<div class=\"sItem\" style=\"padding-top:0;border-bottom:1px solid var(--line)\"><span class=\"small\">金額</span><span class=\"sVal\">"+fmt(fx.amount)+"円</span></div>";
+   h+="<div class=\"sItem\"><button class=\"sNav\" type=\"button\" data-fxedit=\""+fx.id+"\"><span>"+(fx.type==="in"?"収入":"支出")+"："+esc(fx.cat)+"（"+patternText(fx)+"）"+(fx.end?"<br><span class=\"small\">期限："+fx.end+"まで</span>":"")+(fx.memo?"<br><span class=\"small\">"+esc(fx.memo)+"</span>":"")+"</span>"
+     +"<span class=\"sVal\">"+fmt(fx.amount)+"円</span></button><button type=\"button\" data-fxdel=\""+fx.id+"\">削除</button></div>";
  });
  $("fixedList").innerHTML=h||"<div class=\"small\" style=\"padding:10px 14px\">固定費はまだありません。</div>";
  var eb=$("fixedList").querySelectorAll("[data-fxedit]");
@@ -2625,15 +2698,25 @@ function editFixed(id){
  if(fx.anchor)$("fxAnchor").value=fx.anchor;
  $("fxStart").value=fx.start||"";
  $("fxEnd").value=fx.end||"";
- $("btnAddFixed").textContent="固定費を更新";
- $("btnCancelFixed").style.display="block";
- var fcf=$("fxForm");if(fcf&&fcf.scrollIntoView)fcf.scrollIntoView({behavior:"smooth",block:"start"});
+ $("fxTitle").textContent="固定費を編集";
+ showSetPanel("form");
 }
+/* v0.3.35: 「＋追加」。編集の途中で別の画面へ移っていた時に、その内容で上書きしないよう、先に編集を抜ける */
+function addFixed(){
+ exitFixedEdit();
+ /* 前に開いた固定費の値を残さない（古い開始日が残ると、過去の記録が自動で作られる）。金額・メモ・終了日は exitFixedEdit が消す */
+ $("fxType").value="out";fillFxCats();
+ $("fxKind").value="monthly";fxKindRows();
+ $("fxDay").value="";$("fxDow").value="0";$("fxN").value="3";$("fxMonthsN").value="2";
+ $("fxAnchor").value="";$("fxStart").value=todayStr();
+ showSetPanel("form");
+}
+/* 編集を抜けて、固定費の一覧へ戻る（保存・やめるの両方が通る） */
 function exitFixedEdit(){
  editingFixedId=null;
- $("btnAddFixed").textContent="固定費を追加";
- $("btnCancelFixed").style.display="none";
+ $("fxTitle").textContent="固定費を追加";
  $("fxAmt").value="";$("fxMemo").value="";$("fxEnd").value="";
+ showSetPanel("fixed");
 }
 function delFixed(id){
  if(!confirm("この固定費を削除しますか？（既に記録された分は残ります）"))return;
@@ -2892,6 +2975,13 @@ function initBody(){
  $("fxStart").value=todayStr();
  $("btnAddFixed").addEventListener("click",saveFixed);
  $("btnCancelFixed").addEventListener("click",function(){exitFixedEdit();});
+ /* v0.3.35: 設定の入口とパネルの行き来 */
+ ["basic","fixed","catOut","catIn","backup","bs"].forEach(function(p){
+   $(SET_PANELS[p]+"Go").addEventListener("click",function(){showSetPanel(p);});
+   $(SET_PANELS[p]+"Back").addEventListener("click",function(){showSetPanel("home");});
+ });
+ $("setFixedAdd").addEventListener("click",addFixed);
+ if(typeof window!=="undefined"&&window.addEventListener)window.addEventListener("resize",fitSetTop);
  $("btnSaveSettings").addEventListener("click",function(){
    S.settings.openingBalance=parseInt($("setOpening").value,10)||0;
    var pd=parseInt($("setPayday").value,10)||15;S.settings.payday=Math.max(1,Math.min(28,pd));
