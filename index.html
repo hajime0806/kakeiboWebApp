@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.33</title>
+<title>家計簿 v0.3.34</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -219,7 +219,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.33（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.34（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -363,10 +363,6 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
     <div class="bsH"><b id="bsShTitle"></b></div>
     <div class="bsNote" id="bsShNote"></div>
     <div class="fRow" id="bsShNameRow"><label>名前</label><input type="text" id="bsShName" placeholder="例：暗号資産"></div>
-    <div class="seg" id="bsShSign">
-      <button id="bsShPlus" type="button">＋ プラスの残高</button>
-      <button id="bsShMinus" type="button">− マイナスの残高</button>
-    </div>
     <div class="fRow"><label>金額</label><input type="number" id="bsShAmt" inputmode="numeric" placeholder="円"></div>
     <div class="bsNote" id="bsShDiff" style="display:none"></div>
     <button class="saveBtn" id="bsShSave" type="button">保存</button>
@@ -2254,7 +2250,7 @@ function syncGraphMonth(){gY=calY;gM=calM;}
    over      {"YYYY-MM":{固定費id:金額}}   分割の自動行の、その月だけの上書き
    fxLog     [{id,at,fx}]   分割の条件が変わった日と、変わる前の条件（fx が無い＝その日に追加された）。古い順
    yearMonth 1〜12 */
-var bsMode="month",bsYm="",bsMonYm="",bsSh=null;   /* bsYm=表示中の月 "YYYY-MM"、bsMonYm=月次で見ていた月、bsSh=開いている入力 {kind,id,ym,sign,amt0,touched,calc}（calc=調整前の残高） */
+var bsMode="month",bsYm="",bsMonYm="",bsSh=null;   /* bsYm=表示中の月 "YYYY-MM"、bsMonYm=月次で見ていた月、bsSh=開いている入力 {kind,id,ym,amt0,touched,calc}（calc=調整前の残高） */
 function bsYearMonth(){return bsGet("yearMonth",12);}
 function ymAdd(ym,n){var d=new Date(+ym.slice(0,4),+ym.slice(5,7)-1+n,1);return d.getFullYear()+"-"+pad2(d.getMonth()+1);}
 function fmtSign(n){return n>0?"+"+fmt(n):(n===0?"±0":fmt(n));}
@@ -2423,12 +2419,12 @@ var BS_ASSET_NOTE="家計簿の残高に入っているお金は足しません�
 function findById(list,id){for(var i=0;i<list.length;i++){if(list[i].id===id)return list[i];}return null;}
 /* 入力を開く。kind: "adj"（月末の実際の残高）/ "assets"・"debts"（追加項目。id が空なら新規）/ "over"（分割の上書き） */
 function openBsSheet(kind,id){
- var ym=bsYm,m=+ym.slice(5,7),r=bsCalc(ym),title,note="",name="",val=null,aux="",sign=1,x;
+ var ym=bsYm,m=+ym.slice(5,7),r=bsCalc(ym),title,note="",name="",val=null,aux="",x;
  if(kind==="adj"){
    if(!r.past){toast("月が締まったら調整できます");return;}
    title=m+"月末の実際の残高";
    note=m+"月末に実際にあった残高を入れます。家計簿の計算上の残高（調整前）は "+fmt(r.bal-r.adj)+"円です。差額は「残高調整」として自動で計算し、収入・支出の合計には入れません。";
-   if(r.hasAdj){val=Math.abs(r.act);sign=r.act<0?-1:1;aux="実際の残高を消す";}
+   if(r.hasAdj){val=r.act;aux="実際の残高を消す";}
  }else if(kind==="over"){
    x=findById(r.inst,id);if(!x)return;
    title=x.name;note=m+"月だけの上書きです。自動計算では"+fmt(x.auto)+"円です。";
@@ -2441,34 +2437,24 @@ function openBsSheet(kind,id){
      note=m+"月の金額です。"+(kind==="assets"?BS_ASSET_NOTE:"");
    }else note=(kind==="assets"?BS_ASSET_NOTE:"分割払いの固定費のほかに、これから払うお金を入れます。")+"金額は後からでも入れられます。";
  }
- bsSh={kind:kind,id:id||"",ym:ym,sign:1,amt0:val===null?"":String(val),touched:false,calc:r.bal-r.adj};
+ bsSh={kind:kind,id:id||"",ym:ym,amt0:val===null?"":String(val),touched:false,calc:r.bal-r.adj};
  $("bsShTitle").textContent=title;$("bsShNote").textContent=note;
  $("bsShNameRow").style.display=(kind==="assets"||kind==="debts")?"grid":"none";
  $("bsShName").value=name;
- $("bsShSign").style.display=kind==="adj"?"flex":"none";
- setBsSign(sign);
  $("bsShAmt").value=bsSh.amt0;
  renderBsDiff();
  $("bsShAux").textContent=aux;$("bsShAux").style.display=aux?"block":"none";
  $("bsSheet").style.display="block";
 }
 function closeBsSheet(){bsSh=null;$("bsSheet").style.display="none";}
-function setBsSign(s){
- if(bsSh)bsSh.sign=s;
- $("bsShPlus").classList.toggle("on",s>0);
- $("bsShMinus").classList.toggle("on",s<0);
- renderBsDiff();
-}
 var BS_AMT_RE=/^-?\d{1,12}$/;
-/* 打った額に符号のボタンを合わせる。マイナスを直接打った時は、そのままマイナスの残高とする。末尾の ||0 は −0 を 0 にするため */
-function bsSigned(v){return (v<0?v:v*bsSh.sign)||0;}
 /* 実際の残高を打っている間、計算される差額を見せる */
 function renderBsDiff(){
  var el=$("bsShDiff"),on=!!bsSh&&bsSh.kind==="adj";
  el.style.display=on?"block":"none";
  if(!on)return;
  var raw=String($("bsShAmt").value).trim();
- el.textContent="残高調整（差額）："+(BS_AMT_RE.test(raw)?fmtSign(bsSigned(Number(raw))-bsSh.calc)+"円":"―");
+ el.textContent="残高調整（差額）："+(BS_AMT_RE.test(raw)?fmtSign(Number(raw)-bsSh.calc)+"円":"―");
 }
 function doneBsSheet(msg){saveState();closeBsSheet();renderBs();toast(msg);}
 function saveBsSheet(){
@@ -2476,12 +2462,13 @@ function saveBsSheet(){
  var raw=String($("bsShAmt").value).trim();
  if(raw!==""&&!BS_AMT_RE.test(raw)){toast("金額は整数で入れてください");return;}
  var v=raw===""?null:Number(raw);
+ if(v!==null&&v<0){toast("0以上の金額を入れてください");return;}
+ /* v0.3.34: 打った額を、そのまま実際の残高として保存する（符号の切替は無い）。||0 は −0 を 0 にするため */
  if(sh.kind==="adj"){
    if(v===null){toast("実際の残高を入れてください");return;}
-   if(saveAdj(sh.ym,bsSigned(v)))doneBsSheet("保存しました");
+   if(saveAdj(sh.ym,v||0))doneBsSheet("保存しました");
    return;
  }
- if(v!==null&&v<0){toast("0以上の金額を入れてください");return;}
  if(sh.kind==="over"){
    if(v===null){toast("金額を入れてください");return;}
    /* 自動計算と同じ額なら上書きを作らない（前の上書きがあれば外す） */
@@ -2922,8 +2909,6 @@ function initBody(){
  $("bsSegYear").addEventListener("click",function(){setBsMode("year");});
  $("bsPrev").addEventListener("click",function(){moveBs(-1);});
  $("bsNext").addEventListener("click",function(){moveBs(1);});
- $("bsShPlus").addEventListener("click",function(){setBsSign(1);});
- $("bsShMinus").addEventListener("click",function(){setBsSign(-1);});
  $("bsShAmt").addEventListener("input",function(){if(bsSh)bsSh.touched=true;renderBsDiff();});
  $("bsShSave").addEventListener("click",saveBsSheet);
  $("bsShAux").addEventListener("click",auxBsSheet);
