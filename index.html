@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.37</title>
+<title>家計簿 v0.3.38</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -247,7 +247,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.37（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.38（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -2184,16 +2184,8 @@ function graphRange(p){
 function buildGraph(p){
  var r=graphRange(p);
  var agg=rangeAgg(r.from,r.to,gType);
- if(gType==="out"){
-   var today=todayStr();
-   var estFrom=r.from>today?r.from:today;
-   if(estFrom<=r.to){
-     var estFood=0,cc=estFrom;
-     while(cc<=r.to){estFood+=foodAllocFor(cc);cc=addDays(cc,1);}
-     if(estFood>0)agg["食費見込み残"]=estFood;
-   }
- }
- var keys=Object.keys(agg).sort(function(a,b){return agg[b]-agg[a];});
+ /* v0.3.38: 食費の見込みは足さない（予測カードだけに出す）。合計が 0 のカテゴリーは行にしない */
+ var keys=Object.keys(agg).filter(function(k){return agg[k]!==0;}).sort(function(a,b){return agg[b]-agg[a];});
  if(!keys.length)return {title:r.title,bodyHTML:"<div class=\"small\">この期間の記録はまだありません。</div>"};
  var max=agg[keys[0]];var total=0;keys.forEach(function(k){total+=agg[k];});
  /* v0.3.33-d: 合計は一覧の先頭（支出／収入の切替のすぐ下） */
