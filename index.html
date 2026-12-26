@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.40</title>
+<title>家計簿 v0.3.41</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -203,6 +203,10 @@ textarea{width:calc(100% - 20px);margin:0 10px;border:1px solid var(--line);bord
 .sNav .sVal{flex:none;font-variant-numeric:tabular-nums}
 .sNav::after{content:"›";color:var(--mut);font-size:18px}
 .sItem [data-fxdel]{flex:none;min-width:44px;min-height:44px;margin:-8px 0 -8px 12px;border:0;background:transparent;color:var(--red);font-family:inherit;font-size:14px}
+/* v0.3.41: 並び替えの ▲▼（固定費とカテゴリーの一覧）。端の行では disabled にして薄くする */
+.mvBtn{flex:none;min-width:44px;min-height:44px;margin:-8px 0;padding:0;border:0;background:transparent;color:#8fb0ff;font-family:inherit;font-size:16px}
+.mvBtn:disabled{opacity:.25}
+.mvSet{flex:none;display:flex;align-items:center}
 /* タブ */
 nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;width:calc(100% - 20px);max-width:460px;background:rgba(18,21,32,.94);backdrop-filter:blur(8px);border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.5);display:flex;z-index:30;padding:6px}
 nav.tabs button{flex:1;border:0;background:transparent;padding:8px 0 6px;font-size:11px;color:#7c8699;border-radius:999px;display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -247,7 +251,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.40（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.41（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -2769,28 +2773,67 @@ function renderSettings(){
  $("setCatOutVal").textContent=S.catsOut.length+"件";
  $("setCatInVal").textContent=S.catsIn.length+"件";
  $("setBsVal").textContent="年次は"+bsYearMonth()+"月末";
- /* 固定費リスト（v0.3.35: 行を押すと編集） */
+ /* 固定費リスト（v0.3.35: 行を押すと編集。v0.3.41: 支出・収入に分け、▲▼で並び替え。グループの中は S.fixed の順） */
  var h="";
- S.fixed.forEach(function(fx){
+ if(S.fixed.length)[false,true].forEach(function(isIn){
+  var list=S.fixed.filter(function(fx){return (fx.type==="in")===isIn;});
+  h+="<div class=\"sHead\">"+(isIn?"収入":"支出")+"</div>";
+  if(!list.length)h+="<div class=\"small\" style=\"padding:10px 14px\">まだありません。</div>";
+  list.forEach(function(fx,n){
    h+="<div class=\"sItem\"><button class=\"sNav\" type=\"button\" data-fxedit=\""+fx.id+"\"><span>"+(fx.type==="in"?"収入":"支出")+"："+esc(fx.cat)+"（"+patternText(fx)+"）"+(fx.end?"<br><span class=\"small\">期限："+fx.end+"まで</span>":"")+(fx.memo?"<br><span class=\"small\">"+esc(fx.memo)+"</span>":"")+"</span>"
-     +"<span class=\"sVal\">"+fmt(fx.amount)+"円</span></button><button type=\"button\" data-fxdel=\""+fx.id+"\">削除</button></div>";
+     +"<span class=\"sVal\">"+fmt(fx.amount)+"円</span></button>"+moveBtnsHtml("data-fxmv",fx.id,fx.cat,n===0,n===list.length-1)+"<button type=\"button\" data-fxdel=\""+fx.id+"\">削除</button></div>";
+  });
  });
  $("fixedList").innerHTML=h||"<div class=\"small\" style=\"padding:10px 14px\">固定費はまだありません。</div>";
  var eb=$("fixedList").querySelectorAll("[data-fxedit]");
  for(var i=0;i<eb.length;i++){eb[i].addEventListener("click",function(){editFixed(this.getAttribute("data-fxedit"));});}
  var db=$("fixedList").querySelectorAll("[data-fxdel]");
  for(var j=0;j<db.length;j++){db[j].addEventListener("click",function(){delFixed(this.getAttribute("data-fxdel"));});}
+ bindMoveBtns($("fixedList"),"data-fxmv",moveFixed);
  /* カテゴリーリスト */
  renderCatList("out");renderCatList("in");
+}
+/* ===== 並び替え（v0.3.41） =====
+   順序は S.fixed / S.catsOut / S.catsIn の配列の順そのもの。▲▼で動かした時だけ変わる（自動では並べ替えない） */
+/* ▲▼の2つ。属性の値は "向き(-1/1):対象" */
+function moveBtnsHtml(attr,key,name,first,last){
+ function btn(dir,mark,label,off){
+   return "<button type=\"button\" class=\"mvBtn\" "+attr+"=\""+dir+":"+esc(key)+"\" aria-label=\""+esc(name)+"を"+label+"\""+(off?" disabled":"")+">"+mark+"</button>";
+ }
+ return btn(-1,"▲","上へ",first)+btn(1,"▼","下へ",last);
+}
+function bindMoveBtns(el,attr,fn){
+ var bs=el.querySelectorAll("["+attr+"]");
+ for(var i=0;i<bs.length;i++){bs[i].addEventListener("click",function(){
+   var a=this.getAttribute(attr),p=a.indexOf(":");
+   fn(a.slice(p+1),Number(a.slice(0,p)));
+ });}
+}
+function swapItems(list,i,j){var x=list[i];list[i]=list[j];list[j]=x;}
+/* 同じ種別の中で隣（配列では、間に別の種別が挟まることがある）と入れ替える。隣が無ければ何もしない */
+function moveFixed(id,dir){
+ var i=S.fixed.indexOf(findById(S.fixed,id));if(i<0)return;
+ var isIn=S.fixed[i].type==="in",j=i+dir;
+ while(S.fixed[j]&&(S.fixed[j].type==="in")!==isIn)j+=dir;
+ if(!S.fixed[j])return;
+ swapItems(S.fixed,i,j);
+ saveState();renderSettings();
+}
+function moveCat(t,i,dir){
+ var list=t==="out"?S.catsOut:S.catsIn,j=i+dir;
+ if(i<0||j<0||i>=list.length||j>=list.length)return;
+ swapItems(list,i,j);
+ saveState();renderSettings();buildWheel(0);fillFxCats();
 }
 function renderCatList(t){
  var list=t==="out"?S.catsOut:S.catsIn;
  var el=$(t==="out"?"catOutList":"catInList");
  var h="";
- list.forEach(function(c){
-   h+="<div class=\"sItem\"><span>"+esc(c)+"</span><button data-catdel=\""+t+":"+esc(c)+"\">削除</button></div>";
+ list.forEach(function(c,n){
+   h+="<div class=\"sItem\"><span>"+esc(c)+"</span><span class=\"mvSet\">"+moveBtnsHtml("data-catmv",n,c,n===0,n===list.length-1)+"<button data-catdel=\""+t+":"+esc(c)+"\">削除</button></span></div>";
  });
  el.innerHTML=h;
+ bindMoveBtns(el,"data-catmv",function(n,dir){moveCat(t,Number(n),dir);});
  var bs=el.querySelectorAll("[data-catdel]");
  for(var i=0;i<bs.length;i++){bs[i].addEventListener("click",function(){
    var parts=this.getAttribute("data-catdel").split(":");var tt=parts[0],cc=parts.slice(1).join(":");
