@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.35</title>
+<title>家計簿 v0.3.36</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -49,6 +49,13 @@ header .sub{font-size:12px;text-align:center;opacity:.85;margin-top:2px}
 .fRow label{width:64px;font-size:14px;color:#aab4c8}
 .fRow input[type=text],.fRow input[type=date],.fRow input[type=number],.fRow select{width:100%;box-sizing:border-box;border:0;font-size:16px;padding:6px 2px;background:transparent;color:var(--ink);min-width:0;text-align:center;text-align-last:center}
 .fRow input[type=date]::-webkit-date-and-time-value{text-align:center}
+/* v0.3.36: select の芯合わせ。iOS は閉じた select の値に text-align が効かず、右に印の幅も取るため、OS の見た目を外し、
+   左右の余白を fitSelects が同じ幅で入れる（中身の幅＝値の字の幅にする）。押せる範囲は欄いっぱいのまま。
+   外した印は select と同じ列の右端に重ね、タップは下の select に通す（隣の列に置くと、印を押しても開かない） */
+.fRow select{-webkit-appearance:none;appearance:none}
+.fRow>select{grid-column:2;grid-row:1}
+.fRow:has(>select)::after{content:"▾";justify-self:end;grid-column:2;grid-row:1;color:var(--mut);font-size:14px;pointer-events:none}
+.fxNewBtn{min-height:44px;border:1px solid var(--blue);border-radius:10px;background:var(--blue);color:#fff;font-family:inherit;font-size:15px;font-weight:700}
 .fRow.fRowChk{display:flex;gap:8px}
 .saveBtn{display:block;width:100%;border:0;background:var(--blue);color:#fff;font-size:18px;font-weight:700;border-radius:999px;padding:15px 0;margin:14px 0 4px}
 .saveBtn:active{background:var(--blue-d)}
@@ -118,6 +125,10 @@ table.cal .dOut{color:var(--red);font-size:10px;text-align:right;display:block}
 .eRow .eAmt{font-size:16px;font-weight:600}
 .eRow .eAmt.in{color:var(--inblue)}
 .eRow .fx{font-size:11px;color:#fff;background:#5a6bb0;border-radius:6px;padding:1px 5px;margin-left:6px;flex:none}
+/* v0.3.36: 固定費（支出）の「済」。押せる範囲は44px、見た目は中の span。未済=輪郭だけ／済=塗り */
+.paidBtn{flex:none;min-width:44px;min-height:44px;margin:-11px 4px;padding:0;border:0;background:transparent;font-family:inherit;cursor:pointer}
+.paidBtn span{display:inline-block;border:1px solid var(--mut);border-radius:999px;padding:3px 10px;font-size:13px;line-height:1.4;color:var(--mut)}
+.paidBtn.on span{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
 /* グラフ */
 /* v0.3.31: 横スライド。タイトルと本体をそれぞれ窓（gTitleView / gBodyView）に入れ、中の gTrack を一緒に動かす。
    隣の期間（gSide）は動かしている間だけ足す。縦スクロールはブラウザに任せる（pan-y） */
@@ -236,7 +247,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.35（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.36（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -428,6 +439,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
   <div class="card" id="fxForm">
     <div class="fRow"><label>種別</label><select id="fxType"><option value="out">支出</option><option value="in">収入</option></select></div>
     <div class="fRow"><label>分類</label><select id="fxCat"></select></div>
+    <div class="fRow" id="fxRowNewCat" style="display:none"><label>分類名</label><input type="text" id="fxNewCat" placeholder="新しい分類名"><button class="fxNewBtn" id="btnFxNewCat" type="button">追加</button></div>
     <div class="fRow"><label>金額</label><input type="number" id="fxAmt" inputmode="numeric" placeholder="円"></div>
     <div class="fRow"><label>メモ</label><input type="text" id="fxMemo" placeholder="任意"></div>
     <div class="fRow"><label>繰り返し</label><select id="fxKind">
@@ -842,18 +854,33 @@ function saveState(){
   /* 入力起点の同期: 保存が成功した時だけ「未同期」を立て、送信を予約する */
   if(!failed){try{markUnsynced();scheduleSync();}catch(e){}}
 }
+/* ===== 固定費（支出）の「済」（v0.3.36） =====
+   対象は、支出の固定費から作られた記録だけ。残高と実績は「済」の分だけを引き、予測は未済も全部払う前提で数える */
+function isFxOut(e){return !!e&&!!e.fixedId&&e.type==="out";}
+/* 「済」の導入日。paid が無い記録の境目で、動かさない（「今日」を境目にすると、印の無い記録が翌日に自動で済になる） */
+var PAID_FX_FROM="2026-12-26";
+/* 済か。対象の記録（isFxOut）にだけ使う。paid が無い記録は、導入日より前なら済、導入日以降なら未済（保存データは書き換えない） */
+function isPaidFx(e){
+ if(e.paid===true||e.paid===false)return e.paid;
+ return e.date<PAID_FX_FROM;
+}
+function isUnpaidFx(e){return isFxOut(e)&&!isPaidFx(e);}
+/* 実際の残高（未済の固定費は引かない） */
 function balanceUpTo(dateStr){return walkBal(dateStr,"");}
+/* 予測の起点に使う残高（未済の固定費も払ったとして引く。v0.3.35 までの数え方） */
+function balanceAllPaid(dateStr){return walkBal(dateStr,"",true);}
 /* 残高の歩行。dateStr までで一番新しい「月末の実際の残高」から始め、その翌日からの記録を足す。無ければ開始残高から。
    skipYm の月の実際の残高だけは使わない（その月の、調整前の残高を出す時）。
-   v0.3.33-d: 末日が今日以後の月も使わない（端末の日付が戻った時。adjBetween・isAdjDay と同じ条件） */
-function walkBal(dateStr,skipYm){
+   v0.3.33-d: 末日が今日以後の月も使わない（端末の日付が戻った時。adjBetween・isAdjDay と同じ条件）
+   v0.3.36: all=true なら、未済の固定費も数える（adjDiff・adjBetween の all も同じ意味） */
+function walkBal(dateStr,skipYm,all){
  var a=bsGet("adj",{}),from="",b=S.settings.openingBalance||0,today=todayStr();
  for(var ym in a){
    if(!hasOwn(a,ym)||ym===skipYm)continue;
    var me=monthEndOf(ym);
    if(me<today&&me<=dateStr&&me>from){from=me;b=a[ym];}
  }
- for(var i=0;i<S.entries.length;i++){var e=S.entries[i];if(e.date<=dateStr&&(from===""||e.date>from)){b+=(e.type==="in"?e.amount:-e.amount);}}
+ for(var i=0;i<S.entries.length;i++){var e=S.entries[i];if(e.date<=dateStr&&(from===""||e.date>from)&&(all||!isUnpaidFx(e))){b+=(e.type==="in"?e.amount:-e.amount);}}
  return b;
 }
 /* ===== 月次残高調整（v0.3.33。v0.3.33-c で、差額でなく実際の残高を持つ形に変更） =====
@@ -865,19 +892,19 @@ function bsGet(k,def){var b=S&&S.bs;return (b&&b[k])||def;}              /* 読�
 function bsEdit(k,def){if(!S.bs)S.bs={};if(!S.bs[k])S.bs[k]=def;return S.bs[k];}
 function monthEndOf(ym){return ym+"-"+pad2(daysInMonth(+ym.slice(0,4),+ym.slice(5,7)-1));}
 /* その月の差額＝実際の残高−調整前の残高。実際の残高が入っていない月は 0 */
-function adjDiff(ym){
+function adjDiff(ym,all){
  var a=bsGet("adj",{});
- return hasOwn(a,ym)?a[ym]-walkBal(monthEndOf(ym),ym):0;
+ return hasOwn(a,ym)?a[ym]-walkBal(monthEndOf(ym),ym,all):0;
 }
 /* 末日が from〜to（両端を含む）に入る月の、差額の合計。
    v0.3.33-d: 末日が今日以後の月は飛ばす。端末の日付が戻ると、入力済みの月がまだ締まっていない月になるため（日付が進めば、また効く） */
-function adjBetween(from,to){
+function adjBetween(from,to,all){
  var a=bsGet("adj",{}),sum=0,today=todayStr();
  for(var ym in a){
    if(!hasOwn(a,ym))continue;
    var me=monthEndOf(ym);
    if(me>=today)continue;
-   if(me>=from&&me<=to)sum+=adjDiff(ym);
+   if(me>=from&&me<=to)sum+=adjDiff(ym,all);
  }
  return sum;
 }
@@ -950,6 +977,7 @@ function generateFixed(){
      var ds=dates[j];
      if(!S.fixedGen[fx.id][ds]&&!have[fx.id+"|"+ds]){
        var e={id:uid()+j,date:ds,type:fx.type,cat:fx.cat,amount:fx.amount,actual:fx.amount,memo:fx.memo||"",fixedId:fx.id};
+       if(isFxOut(e))e.paid=false;   /* v0.3.36: 「済」を押すまで残高から引かない */
        S.entries.push(e);S.fixedGen[fx.id][ds]=e.id;changed=true;
      }
    }
@@ -1016,7 +1044,10 @@ function forecastTo(targetStr){
  var prevPd=pmD.getFullYear()+"-"+pad2(pmD.getMonth()+1)+"-"+pad2(Math.min(S.settings.payday||15,daysInMonth(pmD.getFullYear(),pmD.getMonth())));
  var startDate=addDays(prevPd,-1);
  var isCurrent=(prevPd<=today&&today<targetStr);
- var startBal=(prevPd>today)?projectedBalanceTo(startDate):balanceUpTo(startDate);
+ /* v0.3.36: startBal は画面に出す開始残高（始まった周期なら、未済を引かない実際の残高）。startAll は最終残高の計算用（全部払う前提） */
+ var startAll=(prevPd>today)?projectedBalanceTo(startDate):balanceAllPaid(startDate);
+ var startBal=(prevPd>today)?startAll:balanceUpTo(startDate);
+ var fixedOutPast=0;   /* 今日までの固定費の記録（済・未済とも） */
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=e;});
  var fixedIn=0,fixedOut=0,manualPast=0,manualFuture=0,foodActual=0;
@@ -1025,7 +1056,7 @@ function forecastTo(targetStr){
  S.entries.forEach(function(e){
    if(e.date<prevPd||e.date>=targetStr||e.cancelled)return;
    var v=(e.type==="in"?e.amount:-e.amount);
-   if(e.fixedId){if(e.type==="in"){fixedIn+=e.amount;if(e.date<=today)fixedInAct+=e.amount;}else{fixedOut+=e.amount;if(e.date<=today)fixedOutAct+=e.amount;}}
+   if(e.fixedId){if(e.type==="in"){fixedIn+=e.amount;if(e.date<=today)fixedInAct+=e.amount;}else{fixedOut+=e.amount;if(e.date<=today){fixedOutPast+=e.amount;if(isPaidFx(e))fixedOutAct+=e.amount;}}}
    else if(e.type==="out"&&e.cat==="食費"){foodActual+=e.amount;if(e.date<=today){foodActualPast+=e.amount;manualPast+=v;}else{foodFuture+=e.amount;manualFuture+=v;}}
    else{
      if(e.date<=today){manualPast+=v;otherAct+=v;}else{manualFuture+=v;otherFuture+=v;}
@@ -1042,11 +1073,14 @@ function forecastTo(targetStr){
  }
  var info=foodCycleInfo(prevPd);
  var foodTotal=info.total;
- var nowBal=balanceUpTo(today);
+ var nowBal=balanceUpTo(today),nowAll=balanceAllPaid(today);
+ /* v0.3.36: 「これから」の固定費＝今日より後の予定＋今日までの未済。未済は周期の前から残っている分も入れる。
+    月末の実際の残高を入れた月までの未済は、その残高に含まれているので入らない（nowBal と nowAll の差で取る） */
+ var fixedOutPlan=fixedOut-fixedOutPast+(isCurrent?nowBal-nowAll:0);
  /* v0.3.33: 周期の中にある月末の残高調整（差額）。残高（final）だけに足す。収支の内訳には入れず、カードでは「残高調整」の行に分けて出す */
  var adj=adjBetween(prevPd,addDays(targetStr,-1));
- var final=startBal+manualPast+manualFuture+fixedIn-fixedOut-foodTotal+adj;
- var wBal=isCurrent?nowBal-foodAllocFor(today):startBal;
+ var final=startAll+manualPast+manualFuture+fixedIn-fixedOut-foodTotal+adjBetween(prevPd,addDays(targetStr,-1),true);
+ var wBal=isCurrent?nowAll-foodAllocFor(today):startBal;
  var wFrom=isCurrent?today:startDate;
  var minBal=wBal,minDate=wFrom;
  var genF={};
@@ -1064,7 +1098,7 @@ function forecastTo(targetStr){
    if(wBal<minBal){minBal=wBal;minDate=cur;}
    cur=addDays(cur,1);
  }
- return {payday:targetStr,isCur:isCurrent,now:nowBal,startBal:startBal,startDate:startDate,baseDate:isCurrent?today:startDate,baseBal:startBal,final:final,min:minBal,minDate:minDate,fixedNet:fixedIn-fixedOut,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:manualPast+manualFuture+foodActual,foodActual:foodActual,foodTotal:foodTotal,foodDays:Math.max(0,info.base-info.input),foodBase:info.base,foodInput:info.input,fixedInAct:fixedInAct,fixedOutAct:fixedOutAct,foodActualPast:foodActualPast,foodFuture:foodFuture,otherAct:otherAct,otherFuture:otherFuture,incAct:incAct,incFuture:incFuture,otherActX:otherActX,otherFutureX:otherFutureX,adj:adj};
+ return {payday:targetStr,isCur:isCurrent,now:nowBal,startBal:startBal,startDate:startDate,baseDate:isCurrent?today:startDate,baseBal:startBal,final:final,min:minBal,minDate:minDate,fixedNet:fixedIn-fixedOut,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:manualPast+manualFuture+foodActual,foodActual:foodActual,foodTotal:foodTotal,foodDays:Math.max(0,info.base-info.input),foodBase:info.base,foodInput:info.input,fixedInAct:fixedInAct,fixedOutAct:fixedOutAct,fixedOutPlan:fixedOutPlan,foodActualPast:foodActualPast,foodFuture:foodFuture,otherAct:otherAct,otherFuture:otherFuture,incAct:incAct,incFuture:incFuture,otherActX:otherActX,otherFutureX:otherFutureX,adj:adj};
 }
 function paydayForMonth(y,m){
  var pd=S.settings.payday||15;
@@ -1072,11 +1106,12 @@ function paydayForMonth(y,m){
  if(t<=todayStr())t=nextPaydayStr(todayStr());
  return t;
 }
-/* ===== 表示中の月の予測 ===== */
+/* ===== 表示中の月の予測 =====
+   v0.3.36: この2つは、未済の固定費も全部払う前提の残高（過ぎた日も同じ数え方） */
 function projectedBalanceTo(dateStr){
  var today=todayStr();
- if(dateStr<today)return balanceUpTo(dateStr);
- var bal=balanceUpTo(today)-foodAllocFor(today);
+ if(dateStr<today)return balanceAllPaid(dateStr);
+ var bal=balanceAllPaid(today)-foodAllocFor(today);
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=true;});
  var cur=addDays(today,1);
@@ -1094,8 +1129,8 @@ function projectedBalanceTo(dateStr){
 }
 function projectedBalanceNF(dateStr){
  var today=todayStr();
- if(dateStr<=today)return balanceUpTo(dateStr);
- var bal=balanceUpTo(today);
+ if(dateStr<=today)return balanceAllPaid(dateStr);
+ var bal=balanceAllPaid(today);
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=true;});
  var cur=addDays(today,1);
@@ -1114,8 +1149,12 @@ function monthForecast(y,m){
  var dim=daysInMonth(y,m);
  var today=todayStr();
  var mFirst=y+"-"+pad2(m+1)+"-01";
- var startBal=projectedBalanceTo(addDays(mFirst,-1));
- var bal=startBal,minBal=null,minDate=mFirst;
+ var isCurMonth=(today>=mFirst&&today<addDays(mFirst,dim));
+ /* v0.3.36: bal は全部払う前提で歩く。startBal は画面に出す繰越（今月なら、未済を引かない実際の残高） */
+ var bal=projectedBalanceTo(addDays(mFirst,-1));
+ var startBal=isCurMonth?balanceUpTo(addDays(mFirst,-1)):bal;
+ var minBal=null,minDate=mFirst;
+ var fixedOutPast=0;   /* 今日までの固定費の記録（済・未済とも） */
  var fixedIn=0,fixedOut=0,otherNet=0,foodTotal=0,foodDays=0,foodActualM=0;
  var fixedInActM=0,fixedOutActM=0,foodActualPastM=0,foodFutureM=0,otherActM=0,otherFutureM=0;
  var incActM=0,incFutureM=0,otherActXM=0,otherFutureXM=0;
@@ -1125,7 +1164,7 @@ function monthForecast(y,m){
    var ds=y+"-"+pad2(m+1)+"-"+pad2(d);
    var net=0;
    S.entries.forEach(function(e){if(e.date===ds){var es2=(e.type==="in"?e.amount:-e.amount);net+=es2;
-     if(e.fixedId){if(e.type==="in"){fixedIn+=e.amount;if(ds<=today)fixedInActM+=e.amount;}else{fixedOut+=e.amount;if(ds<=today)fixedOutActM+=e.amount;}}
+     if(e.fixedId){if(e.type==="in"){fixedIn+=e.amount;if(ds<=today)fixedInActM+=e.amount;}else{fixedOut+=e.amount;if(ds<=today){fixedOutPast+=e.amount;if(isPaidFx(e))fixedOutActM+=e.amount;}}}
      else if(e.type==="out"&&e.cat==="食費"){foodActualM+=e.amount;if(ds<=today)foodActualPastM+=e.amount;else foodFutureM+=e.amount;otherNet+=es2;}
      else{if(ds<=today)otherActM+=es2;else otherFutureM+=es2;otherNet+=es2;
        if(e.type==="in"){if(ds<=today)incActM+=e.amount;else incFutureM+=e.amount;}
@@ -1138,16 +1177,17 @@ function monthForecast(y,m){
      }
    }
    if(ds>=today){var fa2=foodAllocFor(ds);net-=fa2;foodTotal+=fa2;if(fa2>0)foodDays++;}
-   bal+=net+adjBetween(ds,ds);   /* v0.3.33: 終わった月の残高調整（差額）。残高だけに足す */
+   bal+=net+adjBetween(ds,ds,true);   /* v0.3.33: 終わった月の残高調整（差額）。残高だけに足す */
    if(ds>=today&&(minBal===null||bal<minBal)){minBal=bal;minDate=ds;}
  }
  if(minBal===null){minBal=bal;}
  var nowBalM=balanceUpTo(today);
- var isCurMonth=(today>=mFirst&&today<addDays(mFirst,dim));
+ /* v0.3.36: 「これから」の固定費（forecastTo の fixedOutPlan と同じ数え方） */
+ var fixedOutPlanM=fixedOut-fixedOutPast+(isCurMonth?nowBalM-balanceAllPaid(today):0);
  return {start:startBal,end:bal,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:otherNet+foodActualM,foodActual:foodActualM,foodTotal:foodTotal,foodDays:foodDays,
-   fixedInActM:fixedInActM,fixedOutActM:fixedOutActM,foodActualPastM:foodActualPastM,foodFutureM:foodFutureM,otherActM:otherActM,otherFutureM:otherFutureM,
+   fixedInActM:fixedInActM,fixedOutActM:fixedOutActM,fixedOutPlanM:fixedOutPlanM,foodActualPastM:foodActualPastM,foodFutureM:foodFutureM,otherActM:otherActM,otherFutureM:otherFutureM,
    incActM:incActM,incFutureM:incFutureM,otherActXM:otherActXM,otherFutureXM:otherFutureXM,nowBal:nowBalM,isCurMonth:isCurMonth,
-   min:minBal,minDate:minDate,adj:adjBetween(mFirst,addDays(mFirst,dim-1))};
+   min:minBal,minDate:minDate,adj:adjBetween(mFirst,addDays(mFirst,dim-1),true)};
 }
 /* v0.3.33-b: 予測カードの「残高調整」行。調整が無い（0 も含む）時は出さない */
 function renderAdjRow(pre,v){
@@ -1180,7 +1220,7 @@ function renderMonthForecast(){
  $("mfIn").textContent="+"+fmt((r.fixedIn-(r.fixedInActM||0))+(r.incFutureM||0))+" 円";
  var mSub=isCurM?(r.end-r.nowBal):(r.end-r.start);
  $("mfSub").textContent=(mSub>=0?"+":"")+fmt(mSub)+" 円";
- $("mfOut").textContent="-"+fmt(r.fixedOut-(r.fixedOutActM||0))+" 円";
+ $("mfOut").textContent="-"+fmt(r.fixedOutPlanM)+" 円";
  $("mfFood").textContent="-"+fmt(r.foodTotal)+" 円";
  var mFut=r.foodFutureM||0;
  $("mfFoodFutRow").style.display=mFut>0?"":"none";
@@ -1543,6 +1583,8 @@ function saveEntry(){
        if(ent.fixedId){
          S.entries=S.entries.filter(function(x){return !(x.id!==ent.id&&x.fixedId===ent.fixedId&&x.date===date&&x.cancelled);});
        }
+       /* v0.3.36: 印の無い記録は日付で済・未済が決まるので、日付を変える前の判定を書き込む（導入日をまたいでも変わらないように） */
+       if(isFxOut(ent)&&date!==ent.date)ent.paid=isPaidFx(ent);
        ent.date=date;ent.type=inType;ent.cat=cat;
        ent.amount=rec;ent.actual=v;ent.memo=$("inMemo").value;
        break;
@@ -1628,7 +1670,7 @@ function freezeDateFor(P){
  if(m>11){m=0;y++;}
  return y+"-"+pad2(m+1)+"-01";
 }
-/* 終了した周期の実績（記録のみで計算。食費は実績の食費カテゴリー合計） */
+/* 終了した周期の実績（記録のみで計算。食費は実績の食費カテゴリー合計。v0.3.36: 未済の固定費は入れない） */
 function actualCycle(P){
  var pd0=parseD(P);
  var pmD=new Date(pd0.getFullYear(),pd0.getMonth()-1,1);
@@ -1639,14 +1681,14 @@ function actualCycle(P){
  var final=balanceUpTo(end);
  var fixedIn=0,fixedOut=0,otherNet=0,foodActual=0;
  S.entries.forEach(function(e){
-   if(e.date<start||e.date>end)return;
+   if(e.date<start||e.date>end||isUnpaidFx(e))return;
    if(e.fixedId){if(e.type==="in")fixedIn+=e.amount;else fixedOut+=e.amount;}
    else{if(e.type==="out"&&e.cat==="食費"){foodActual+=e.amount;}else{otherNet+=(e.type==="in"?e.amount:-e.amount);}}
  });
  var minBal=baseBal,minDate=baseDate,run=baseBal,cur=start;
  while(cur<=end){
    var dn=0;
-   S.entries.forEach(function(e){if(e.date===cur)dn+=(e.type==="in"?e.amount:-e.amount);});
+   S.entries.forEach(function(e){if(e.date===cur&&!isUnpaidFx(e))dn+=(e.type==="in"?e.amount:-e.amount);});
    run+=dn+adjBetween(cur,cur);if(run<minBal){minBal=run;minDate=cur;}
    cur=addDays(cur,1);
  }
@@ -1709,7 +1751,7 @@ function renderForecast(){
    var subF=f.isCur?(f.final-f.now):(f.final-f.startBal);
    $("fcSubRow").style.display="";
    $("fcSub").textContent=(subF>=0?"+":"")+fmt(subF)+" 円";
-   $("fcOut").textContent="-"+fmt(f.fixedOut-(f.fixedOutAct||0))+" 円";
+   $("fcOut").textContent="-"+fmt(f.fixedOutPlan)+" 円";
    /* v0.3.35: 記録が1件も無い間（foodCycleInfo のガードと同じ条件）は、日数の内訳と「-0 円」を出さない。
       days が空かどうかでは見ない（記録があっても、周期の最終日には空になる） */
    if(!S.entries.length){$("fcFoodL").textContent="食費見込";$("fcFood").textContent="0 円";}
@@ -1870,6 +1912,26 @@ function renderCal(){
 }
 var selDay=null;
 function selectDay(ds){selDay=(selDay===ds?null:ds);renderCal();}
+/* v0.3.36: 固定費（支出）の「済」ボタン。金額を右端にそろえたままにするため、金額の左に置く */
+function paidBtnHtml(id,paid){
+ return "<button type=\"button\" class=\"paidBtn"+(paid?" on":"")+"\" data-paid=\""+id+"\" aria-pressed=\""+(paid?"true":"false")+"\" aria-label=\""+(paid?"支払い済み":"未払い")+"\"><span>済</span></button>";
+}
+function bindPaidBtns(){
+ var bs=$("dayList").querySelectorAll("[data-paid]");
+ for(var i=0;i<bs.length;i++){bs[i].addEventListener("click",function(ev){
+   ev.stopPropagation();   /* 行のタップ（編集を開く）に伝えない */
+   togglePaid(this.getAttribute("data-paid"));
+ });}
+}
+function togglePaid(id){
+ var e=findById(S.entries,id);
+ if(!isFxOut(e))return;
+ var today=todayStr(),before=balanceUpTo(today);
+ e.paid=!isPaidFx(e);
+ saveState();renderCal();
+ /* 今日までの記録なのに残高が動かないのは、月末の実際の残高を入れた月までの記録の時。先の日付の記録は、動かないのが当然なので知らせない */
+ if(e.date<=today&&balanceUpTo(today)===before)toast("月末の実際の残高に含まれているため、残高は変わりません");
+}
 function renderDayList(){
  var prefix=calY+"-"+pad2(calM+1)+"-";
  var byDate={};
@@ -1884,22 +1946,24 @@ function renderDayList(){
        +"<span class=\"eCat\">"+esc(e.cat)+"</span>"
        +(e.fixedId?"<span class=\"fx\">固定</span>":"")
        +"<span class=\"eMemo\">"+esc(e.memo||"")+"</span>"
+       +(isFxOut(e)?paidBtnHtml(e.id,isPaidFx(e)):"")
        +"<span class=\"eAmt"+(e.type==="in"?" in":"")+"\">"+(e.type==="in"?"+":"")+fmt(e.amount)+"円</span></div>";
    });
  });
  $("dayList").innerHTML=lh||"<div class=\"small\" style=\"padding:14px\">この月の記録はまだありません。</div>";
+ bindPaidBtns();
  var rows=$("dayList").querySelectorAll(".eRow");
  for(var r=0;r<rows.length;r++){rows[r].addEventListener("click",function(){editEntry(this.getAttribute("data-eid"));});}
 }
 function renderDayDetail(ds){
  var dd=parseD(ds);var dow="日月火水木金土"[dd.getDay()];
  var items=[];
- S.entries.forEach(function(e){if(e.date===ds)items.push({cat:e.cat,memo:e.memo||"",amount:e.amount,type:e.type,eid:e.id,fx:!!e.fixedId,fxId:e.fixedId||null,plan:false,cancelled:!!e.cancelled});});
+ S.entries.forEach(function(e){if(e.date===ds)items.push({cat:e.cat,memo:e.memo||"",amount:e.amount,type:e.type,eid:e.id,fx:!!e.fixedId,fxId:e.fixedId||null,plan:false,cancelled:!!e.cancelled,paid:(isFxOut(e)&&!e.cancelled)?isPaidFx(e):null});});   /* paid=null は「済」の対象外 */
  var genMapD={};
  S.entries.forEach(function(e){if(e.fixedId)genMapD[e.fixedId+"|"+e.date]=true;});
  S.fixed.forEach(function(fx){
    if(genMapD[fx.id+"|"+ds])return;
-   if(fixedDatesIn(fx,ds,ds).length)items.push({cat:fx.cat,memo:fx.memo||"",amount:fx.amount,type:fx.type,eid:null,fx:true,fxId:fx.id,plan:true,cancelled:false});
+   if(fixedDatesIn(fx,ds,ds).length)items.push({cat:fx.cat,memo:fx.memo||"",amount:fx.amount,type:fx.type,eid:null,fx:true,fxId:fx.id,plan:true,cancelled:false,paid:null});
  });
  var ti=0,to=0;
  items.forEach(function(it){if(it.type==="in")ti+=it.amount;else to+=it.amount;});
@@ -1913,6 +1977,7 @@ function renderDayDetail(ds){
      +"<span class=\"eCat\">"+esc(it.cat)+"</span>"
      +(it.cancelled?"<span class=\"fx\">取消</span>":(it.fx?"<span class=\"fx\">"+(it.plan?"予定":"固定")+"</span>":""))
      +"<span class=\"eMemo\">"+esc(it.memo)+"</span>"
+     +(it.paid===null?"":paidBtnHtml(it.eid,it.paid))
      +"<span class=\"eAmt"+(it.type==="in"?" in":"")+"\">"+(it.type==="in"?"+":"")+fmt(it.amount)+"円</span></div>";
  });
  if(items.length)h+="<div class=\"eRow\" style=\"cursor:default\"><span class=\"eCat\">合計</span><span class=\"eMemo\"></span><span class=\"eAmt\">収入 "+fmt(ti)+"円 ／ 支出 "+fmt(to)+"円</span></div>";
@@ -1921,6 +1986,7 @@ function renderDayDetail(ds){
  if(bb)bb.addEventListener("click",function(){selDay=null;renderCal();});
  var da=$("dayAdd");
  if(da)da.addEventListener("click",function(){addForDay(ds);});
+ bindPaidBtns();
  var rows=$("dayList").querySelectorAll(".eRow[data-eid]");
  for(var r=0;r<rows.length;r++){rows[r].addEventListener("click",function(){editEntry(this.getAttribute("data-eid"));});}
  var prs=$("dayList").querySelectorAll(".eRow[data-fx]");
@@ -1943,6 +2009,7 @@ function openPlanEditor(fxId,ds){
  }
  if(ex){editEntry(ex.id);return;}
  var e={id:uid(),date:ds,type:fx.type,cat:fx.cat,amount:fx.amount,actual:fx.amount,memo:fx.memo||"",fixedId:fx.id};
+ if(isFxOut(e))e.paid=false;   /* v0.3.36: generateFixed と同じく、「済」を押すまで残高から引かない */
  S.entries.push(e);saveState();
  editEntry(e.id);
 }
@@ -2079,9 +2146,10 @@ function jumpTo(ds){
 /* ===== グラフ（v0.3.32: 月末集計のみ。gY/gM は表示中の年・月。月は0始まり） ===== */
 var gY,gM,gType="out";
 function rangeAgg(fromStr,toStr,type){
- var agg={};
+ var agg={},today=todayStr();
+ /* v0.3.36: 未済の固定費は、今日までの分だけ除く。先の分は、まだ記録になっていない予定（下の S.fixed）と同じく入れる */
  S.entries.forEach(function(e){
-   if(e.date>=fromStr&&e.date<=toStr&&e.type===type){agg[e.cat]=(agg[e.cat]||0)+e.amount;}
+   if(e.date>=fromStr&&e.date<=toStr&&e.type===type&&!(isUnpaidFx(e)&&e.date<=today)){agg[e.cat]=(agg[e.cat]||0)+e.amount;}
  });
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=e;});
@@ -2601,6 +2669,7 @@ function showSetPanel(p){
  var ae=document.activeElement; if(ae&&ae.blur)ae.blur();
  for(var k in SET_PANELS)$(SET_PANELS[k]).classList.toggle("on",k===p);
  if(p==="home")renderSettings();
+ if(p==="form")fitSelects();
  if(curView!=="set")return;
  fitSetTop();
  if(typeof window!=="undefined"&&window.scrollTo)window.scrollTo(0,0);
@@ -2617,10 +2686,42 @@ function patternText(fx){
  if(fx.kind==="weekly")return "毎週"+"日月火水木金土"[fx.dow]+"曜日";
  return fx.n+"週ごと"+"日月火水木金土"[fx.dow]+"曜日";
 }
+var ADD_CAT="__addcat__";   /* 分類の選択肢の末尾に置く「＋ 新しい分類を追加」 */
+function fxCatList(){return $("fxType").value==="out"?S.catsOut:S.catsIn;}
 function fillFxCats(){
- var t=$("fxType").value;var list=t==="out"?S.catsOut:S.catsIn;
  var sel=$("fxCat");sel.innerHTML="";
- list.forEach(function(c){var o=document.createElement("option");o.value=c;o.textContent=c;sel.appendChild(o);});
+ function add(v,label){var o=document.createElement("option");o.value=v;o.textContent=label;sel.appendChild(o);}
+ fxCatList().forEach(function(c){add(c,c);});
+ add(ADD_CAT,"＋ 新しい分類を追加");
+}
+/* v0.3.36: 新しい分類の行を隠して空にする。分類が1つも無い時は「＋ 新しい分類を追加」しか選べず change が来ないので、出したままにする */
+function resetFxNewCat(){
+ $("fxNewCat").value="";
+ $("fxRowNewCat").style.display=fxCatList().length?"none":"grid";
+}
+function addFxCat(){
+ var v=$("fxNewCat").value.trim(),list=fxCatList();
+ if(!v){toast("分類名を入れてください");return;}
+ if(v===ADD_CAT){toast("その名前は使えません");return;}
+ if(list.indexOf(v)>=0){toast("その分類は既にあります");return;}
+ list.push(v);saveState();
+ renderSettings();buildWheel(selCatIdx);fillFxCats();
+ $("fxCat").value=v;resetFxNewCat();fitSelects();
+ toast("分類を追加しました");
+}
+/* v0.3.36: .fRow の select の、選ばれている値を欄の中央に置く。字の幅を測り、残りを左右の余白に等分する。
+   中身の幅が字の幅と同じになるので、select の中の寄せ方（iOS では変えられない）に関係なく中央に来る */
+function fitSelects(){
+ var sels=document.querySelectorAll(".fRow select");
+ for(var i=0;i<sels.length;i++){
+   var s=sels[i],o=s.options[s.selectedIndex],m=document.createElement("span");
+   m.style.cssText="position:absolute;visibility:hidden;white-space:pre;font-size:16px";
+   m.textContent=o?o.textContent:"";
+   document.body.appendChild(m);
+   var w=Math.ceil(m.getBoundingClientRect().width)+2;   /* +2: 端数で字が欠けないように */
+   document.body.removeChild(m);
+   s.style.paddingLeft=s.style.paddingRight="max(2px, calc((100% - "+w+"px) / 2))";
+ }
 }
 function fxKindRows(){
  var k=$("fxKind").value;
@@ -2688,7 +2789,7 @@ function editFixed(id){
  var fx=null;S.fixed.forEach(function(f){if(f.id===id)fx=f;});
  if(!fx)return;
  editingFixedId=id;
- $("fxType").value=fx.type;fillFxCats();$("fxCat").value=fx.cat;
+ $("fxType").value=fx.type;fillFxCats();resetFxNewCat();$("fxCat").value=fx.cat;
  $("fxAmt").value=fx.amount;$("fxMemo").value=fx.memo||"";
  $("fxKind").value=fx.kind;fxKindRows();
  if(fx.day)$("fxDay").value=fx.day;
@@ -2705,7 +2806,7 @@ function editFixed(id){
 function addFixed(){
  exitFixedEdit();
  /* 前に開いた固定費の値を残さない（古い開始日が残ると、過去の記録が自動で作られる）。金額・メモ・終了日は exitFixedEdit が消す */
- $("fxType").value="out";fillFxCats();
+ $("fxType").value="out";fillFxCats();resetFxNewCat();
  $("fxKind").value="monthly";fxKindRows();
  $("fxDay").value="";$("fxDow").value="0";$("fxN").value="3";$("fxMonthsN").value="2";
  $("fxAnchor").value="";$("fxStart").value=todayStr();
@@ -2727,6 +2828,8 @@ function delFixed(id){
 function saveFixed(){
  var amt=parseInt($("fxAmt").value,10);
  if(!amt||amt<=0){toast("金額を入れてください");return;}
+ /* 値が空＝一覧に無い（削除した）分類の固定費を開いた時 */
+ if(!$("fxCat").value||$("fxCat").value===ADD_CAT){toast("分類を選ぶか、新しい分類を追加してください");return;}
  var kind=$("fxKind").value;
  var startV=$("fxStart").value||todayStr();
  var endV=$("fxEnd").value||"";
@@ -2970,7 +3073,10 @@ function initBody(){
  $("gSegIn").addEventListener("click",function(){gType="in";renderGraph();});
  /* 設定 */
  fillFxCats();fxKindRows();
- $("fxType").addEventListener("change",fillFxCats);
+ $("fxType").addEventListener("change",function(){fillFxCats();resetFxNewCat();});
+ $("fxCat").addEventListener("change",function(){$("fxRowNewCat").style.display=this.value===ADD_CAT?"grid":"none";});
+ $("btnFxNewCat").addEventListener("click",addFxCat);
+ $("fxForm").addEventListener("change",fitSelects);   /* 各欄の change の後に、まとめて受ける */
  $("fxKind").addEventListener("change",fxKindRows);
  $("fxStart").value=todayStr();
  $("btnAddFixed").addEventListener("click",saveFixed);
