@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.39</title>
+<title>家計簿 v0.3.40</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -247,7 +247,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.39（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.40（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -286,17 +286,17 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
       <div class="fcLi"><span class="fcLiL" id="fcStartL">開始残高</span><span class="fcLiA" id="fcStart">―</span></div>
       <div class="fcLi" id="fcNowRow"><span class="fcLiL">現在残高</span><span class="fcLiA" id="fcNow">―</span></div>
       <div class="fcLi"><span class="fcLiL" id="fcMinL">最低残高</span><span class="fcLiA" id="fcMin">―</span></div>
+      <div class="fcLi" id="fcSubRow"><span class="fcLiL">予定収支（収入 − 支出）</span><span class="fcLiA" id="fcSub">―</span></div>
       <div class="fcLi"><span class="fcLiL" id="fcInL">これからの収入</span><span class="fcLiA" id="fcIn">―</span></div>
-      <div class="fcLi" id="fcOutTotRow"><span class="fcLiL" id="fcOutTotL">これからの支出</span><span class="fcLiA" id="fcOutTot">―</span></div>
-      <div class="fcLi fcDashed" id="fcSubRow"><span class="fcLiL">これからの予定収支の小計</span><span class="fcLiA" id="fcSub">―</span></div>
+      <div class="fcLi fcDashed" id="fcOutTotRow"><span class="fcLiL" id="fcOutTotL">これからの支出</span><span class="fcLiA" id="fcOutTot">―</span></div>
       <div class="fcLi"><span class="fcLiL">固定費</span><span class="fcLiA" id="fcOut">―</span></div>
       <div class="fcLi"><span class="fcLiL" id="fcFoodL">食費見込</span><span class="fcLiA" id="fcFood">―</span></div>
       <div class="fcLi" id="fcFoodFutRow" style="display:none"><span class="fcLiL">食費（入力済み）</span><span class="fcLiA" id="fcFoodFut">―</span></div>
       <div class="fcLi" id="fcOtherRow" style="display:none"><span class="fcLiL">その他の収支</span><span class="fcLiA" id="fcOther">―</span></div>
       <div class="fcGroupH" id="fcActHead" style="display:none">実績（今日まで）</div>
+      <div class="fcLi" id="fcActSubRow" style="display:none"><span class="fcLiL">収支（収入 − 支出）</span><span class="fcLiA" id="fcActSub">―</span></div>
       <div class="fcLi" id="fcInActRow" style="display:none"><span class="fcLiL">収入</span><span class="fcLiA" id="fcInAct">―</span></div>
-      <div class="fcLi" id="fcOutActRow" style="display:none"><span class="fcLiL">支出</span><span class="fcLiA" id="fcOutAct">―</span></div>
-      <div class="fcLi fcDashed" id="fcActSubRow" style="display:none"><span class="fcLiL">収支の小計</span><span class="fcLiA" id="fcActSub">―</span></div>
+      <div class="fcLi fcDashed" id="fcOutActRow" style="display:none"><span class="fcLiL">支出</span><span class="fcLiA" id="fcOutAct">―</span></div>
       <div class="fcLi" id="fcFixedActRow" style="display:none"><span class="fcLiL">固定費</span><span class="fcLiA" id="fcFixedAct">―</span></div>
       <div class="fcLi" id="fcFoodActRow" style="display:none"><span class="fcLiL">食費実績</span><span class="fcLiA" id="fcFoodAct">―</span></div>
       <div class="fcLi" id="fcOtherActRow" style="display:none"><span class="fcLiL">その他実績</span><span class="fcLiA" id="fcOtherAct">―</span></div>
@@ -316,17 +316,17 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
       <div class="fcLi"><span class="fcLiL">月初の繰越</span><span class="fcLiA" id="mfCarry">―</span></div>
       <div class="fcLi" id="mfNowRow" style="display:none"><span class="fcLiL">現在残高</span><span class="fcLiA" id="mfNow">―</span></div>
       <div class="fcLi"><span class="fcLiL" id="mfMinL">最低残高</span><span class="fcLiA" id="mfMin">―</span></div>
+      <div class="fcLi" id="mfSubRow"><span class="fcLiL">予定収支（収入 − 支出）</span><span class="fcLiA" id="mfSub">―</span></div>
       <div class="fcLi"><span class="fcLiL">これからの収入</span><span class="fcLiA" id="mfIn">―</span></div>
-      <div class="fcLi" id="mfOutTotRow"><span class="fcLiL" id="mfOutTotL">これからの支出</span><span class="fcLiA" id="mfOutTot">―</span></div>
-      <div class="fcLi fcDashed" id="mfSubRow"><span class="fcLiL">これからの予定収支の小計</span><span class="fcLiA" id="mfSub">―</span></div>
+      <div class="fcLi fcDashed" id="mfOutTotRow"><span class="fcLiL" id="mfOutTotL">これからの支出</span><span class="fcLiA" id="mfOutTot">―</span></div>
       <div class="fcLi"><span class="fcLiL">固定費</span><span class="fcLiA" id="mfOut">―</span></div>
       <div class="fcLi"><span class="fcLiL">食費見込</span><span class="fcLiA" id="mfFood">―</span></div>
       <div class="fcLi" id="mfFoodFutRow" style="display:none"><span class="fcLiL">食費（入力済み）</span><span class="fcLiA" id="mfFoodFut">―</span></div>
       <div class="fcLi" id="mfOtherRow" style="display:none"><span class="fcLiL">その他の収支</span><span class="fcLiA" id="mfOther">―</span></div>
       <div class="fcGroupH" id="mfActHead" style="display:none">実績（今日まで）</div>
+      <div class="fcLi" id="mfActSubRow" style="display:none"><span class="fcLiL">収支（収入 − 支出）</span><span class="fcLiA" id="mfActSub">―</span></div>
       <div class="fcLi" id="mfInActRow" style="display:none"><span class="fcLiL">収入</span><span class="fcLiA" id="mfInAct">―</span></div>
-      <div class="fcLi" id="mfOutActRow" style="display:none"><span class="fcLiL">支出</span><span class="fcLiA" id="mfOutAct">―</span></div>
-      <div class="fcLi fcDashed" id="mfActSubRow" style="display:none"><span class="fcLiL">収支の小計</span><span class="fcLiA" id="mfActSub">―</span></div>
+      <div class="fcLi fcDashed" id="mfOutActRow" style="display:none"><span class="fcLiL">支出</span><span class="fcLiA" id="mfOutAct">―</span></div>
       <div class="fcLi" id="mfFixedActRow" style="display:none"><span class="fcLiL">固定費</span><span class="fcLiA" id="mfFixedAct">―</span></div>
       <div class="fcLi" id="mfFoodActRow" style="display:none"><span class="fcLiL">食費実績</span><span class="fcLiA" id="mfFoodAct">―</span></div>
       <div class="fcLi" id="mfOtherActRow" style="display:none"><span class="fcLiL">その他実績</span><span class="fcLiA" id="mfOtherAct">―</span></div>
