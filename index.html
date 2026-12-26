@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.38</title>
+<title>家計簿 v0.3.39</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -247,7 +247,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.38（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.39（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -287,6 +287,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
       <div class="fcLi" id="fcNowRow"><span class="fcLiL">現在残高</span><span class="fcLiA" id="fcNow">―</span></div>
       <div class="fcLi"><span class="fcLiL" id="fcMinL">最低残高</span><span class="fcLiA" id="fcMin">―</span></div>
       <div class="fcLi"><span class="fcLiL" id="fcInL">これからの収入</span><span class="fcLiA" id="fcIn">―</span></div>
+      <div class="fcLi" id="fcOutTotRow"><span class="fcLiL" id="fcOutTotL">これからの支出</span><span class="fcLiA" id="fcOutTot">―</span></div>
       <div class="fcLi fcDashed" id="fcSubRow"><span class="fcLiL">これからの予定収支の小計</span><span class="fcLiA" id="fcSub">―</span></div>
       <div class="fcLi"><span class="fcLiL">固定費</span><span class="fcLiA" id="fcOut">―</span></div>
       <div class="fcLi"><span class="fcLiL" id="fcFoodL">食費見込</span><span class="fcLiA" id="fcFood">―</span></div>
@@ -294,6 +295,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
       <div class="fcLi" id="fcOtherRow" style="display:none"><span class="fcLiL">その他の収支</span><span class="fcLiA" id="fcOther">―</span></div>
       <div class="fcGroupH" id="fcActHead" style="display:none">実績（今日まで）</div>
       <div class="fcLi" id="fcInActRow" style="display:none"><span class="fcLiL">収入</span><span class="fcLiA" id="fcInAct">―</span></div>
+      <div class="fcLi" id="fcOutActRow" style="display:none"><span class="fcLiL">支出</span><span class="fcLiA" id="fcOutAct">―</span></div>
       <div class="fcLi fcDashed" id="fcActSubRow" style="display:none"><span class="fcLiL">収支の小計</span><span class="fcLiA" id="fcActSub">―</span></div>
       <div class="fcLi" id="fcFixedActRow" style="display:none"><span class="fcLiL">固定費</span><span class="fcLiA" id="fcFixedAct">―</span></div>
       <div class="fcLi" id="fcFoodActRow" style="display:none"><span class="fcLiL">食費実績</span><span class="fcLiA" id="fcFoodAct">―</span></div>
@@ -315,6 +317,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
       <div class="fcLi" id="mfNowRow" style="display:none"><span class="fcLiL">現在残高</span><span class="fcLiA" id="mfNow">―</span></div>
       <div class="fcLi"><span class="fcLiL" id="mfMinL">最低残高</span><span class="fcLiA" id="mfMin">―</span></div>
       <div class="fcLi"><span class="fcLiL">これからの収入</span><span class="fcLiA" id="mfIn">―</span></div>
+      <div class="fcLi" id="mfOutTotRow"><span class="fcLiL" id="mfOutTotL">これからの支出</span><span class="fcLiA" id="mfOutTot">―</span></div>
       <div class="fcLi fcDashed" id="mfSubRow"><span class="fcLiL">これからの予定収支の小計</span><span class="fcLiA" id="mfSub">―</span></div>
       <div class="fcLi"><span class="fcLiL">固定費</span><span class="fcLiA" id="mfOut">―</span></div>
       <div class="fcLi"><span class="fcLiL">食費見込</span><span class="fcLiA" id="mfFood">―</span></div>
@@ -322,6 +325,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
       <div class="fcLi" id="mfOtherRow" style="display:none"><span class="fcLiL">その他の収支</span><span class="fcLiA" id="mfOther">―</span></div>
       <div class="fcGroupH" id="mfActHead" style="display:none">実績（今日まで）</div>
       <div class="fcLi" id="mfInActRow" style="display:none"><span class="fcLiL">収入</span><span class="fcLiA" id="mfInAct">―</span></div>
+      <div class="fcLi" id="mfOutActRow" style="display:none"><span class="fcLiL">支出</span><span class="fcLiA" id="mfOutAct">―</span></div>
       <div class="fcLi fcDashed" id="mfActSubRow" style="display:none"><span class="fcLiL">収支の小計</span><span class="fcLiA" id="mfActSub">―</span></div>
       <div class="fcLi" id="mfFixedActRow" style="display:none"><span class="fcLiL">固定費</span><span class="fcLiA" id="mfFixedAct">―</span></div>
       <div class="fcLi" id="mfFoodActRow" style="display:none"><span class="fcLiL">食費実績</span><span class="fcLiA" id="mfFoodAct">―</span></div>
@@ -1212,8 +1216,10 @@ function renderMonthForecast(){
  var isCurM=!!r.isCurMonth;
  $("mfNowRow").style.display=isCurM?"":"none";
  if(isCurM)$("mfNow").textContent=fmt(r.nowBal)+" 円";
- $("mfIn").textContent="+"+fmt((r.fixedIn-(r.fixedInActM||0))+(r.incFutureM||0))+" 円";
+ var inM=(r.fixedIn-(r.fixedInActM||0))+(r.incFutureM||0);
+ $("mfIn").textContent="+"+fmt(inM)+" 円";
  var mSub=isCurM?(r.end-r.nowBal):(r.end-r.start);
+ $("mfOutTot").textContent=fmtOut(inM-mSub)+" 円";   /* v0.3.39: 支出＝収入−収支の小計（renderForecast と同じ） */
  $("mfSub").textContent=(mSub>=0?"+":"")+fmt(mSub)+" 円";
  $("mfOut").textContent="-"+fmt(r.fixedOutPlanM)+" 円";
  $("mfFood").textContent="-"+fmt(r.foodTotal)+" 円";
@@ -1226,8 +1232,11 @@ function renderMonthForecast(){
  if(isCurM){
    $("mfActHead").style.display="";
    $("mfInActRow").style.display="";
-   $("mfInAct").textContent="+"+fmt((r.fixedInActM||0)+(r.incActM||0))+" 円";
+   var inAM=(r.fixedInActM||0)+(r.incActM||0);
+   $("mfInAct").textContent="+"+fmt(inAM)+" 円";
    var mSubA=r.nowBal-r.start;
+   $("mfOutActRow").style.display="";
+   $("mfOutAct").textContent=fmtOut(inAM-mSubA)+" 円";
    $("mfActSubRow").style.display="";
    $("mfActSub").textContent=(mSubA>=0?"+":"")+fmt(mSubA)+" 円";
    var moA=r.fixedOutActM||0;
@@ -1242,6 +1251,7 @@ function renderMonthForecast(){
  }else{
    $("mfActHead").style.display="none";
    $("mfInActRow").style.display="none";
+   $("mfOutActRow").style.display="none";
    $("mfActSubRow").style.display="none";
    $("mfFixedActRow").style.display="none";
    $("mfFoodActRow").style.display="none";
@@ -1729,6 +1739,8 @@ function renderForecast(){
  $("fcInL").textContent=got.ended?"定期収入":"これからの収入";
  if(got.ended){
    $("fcIn").textContent="+"+fmt(f.fixedIn)+" 円";
+   $("fcOutTotRow").style.display="";
+   $("fcOutTotL").textContent="支出";   /* 金額は、下で残高調整（adjV）が決まってから入れる */
    $("fcSubRow").style.display="none";
    $("fcOut").textContent="-"+fmt(f.fixedOut)+" 円";
    $("fcFoodL").textContent="食費（実績）";$("fcFood").textContent="-"+fmt(f.foodTotal)+" 円";
@@ -1737,13 +1749,19 @@ function renderForecast(){
    $("fcOther").textContent=(f.otherNet>=0?"+":"")+fmt(f.otherNet)+" 円";
    $("fcActHead").style.display="none";
    $("fcInActRow").style.display="none";
+   $("fcOutActRow").style.display="none";
    $("fcActSubRow").style.display="none";
    $("fcFixedActRow").style.display="none";
    $("fcFoodActRow").style.display="none";
    $("fcOtherActRow").style.display="none";
  }else{
-   $("fcIn").textContent="+"+fmt((f.fixedIn-(f.fixedInAct||0))+(f.incFuture||0))+" 円";
+   var inF=(f.fixedIn-(f.fixedInAct||0))+(f.incFuture||0);
+   $("fcIn").textContent="+"+fmt(inF)+" 円";
    var subF=f.isCur?(f.final-f.now):(f.final-f.startBal);
+   /* v0.3.39: 支出の合計は、新しく集計せず「収入−収支の小計」で出す（画面の 収入−支出＝収支の小計 が必ず合う） */
+   $("fcOutTotRow").style.display="";
+   $("fcOutTotL").textContent="これからの支出";
+   $("fcOutTot").textContent=fmtOut(inF-subF)+" 円";
    $("fcSubRow").style.display="";
    $("fcSub").textContent=(subF>=0?"+":"")+fmt(subF)+" 円";
    $("fcOut").textContent="-"+fmt(f.fixedOutPlan)+" 円";
@@ -1760,8 +1778,11 @@ function renderForecast(){
    if(f.isCur){
      $("fcActHead").style.display="";
      $("fcInActRow").style.display="";
-     $("fcInAct").textContent="+"+fmt((f.fixedInAct||0)+(f.incAct||0))+" 円";
+     var inA=(f.fixedInAct||0)+(f.incAct||0);
+     $("fcInAct").textContent="+"+fmt(inA)+" 円";
      var subA=f.now-f.startBal-(f.adj||0);   /* v0.3.33: 収支の小計に、残高調整を入れない */
+     $("fcOutActRow").style.display="";
+     $("fcOutAct").textContent=fmtOut(inA-subA)+" 円";
      $("fcActSubRow").style.display="";
      $("fcActSub").textContent=(subA>=0?"+":"")+fmt(subA)+" 円";
      var oA=f.fixedOutAct||0;
@@ -1776,6 +1797,7 @@ function renderForecast(){
    }else{
      $("fcActHead").style.display="none";
      $("fcInActRow").style.display="none";
+     $("fcOutActRow").style.display="none";
      $("fcActSubRow").style.display="none";
      $("fcFixedActRow").style.display="none";
      $("fcFoodActRow").style.display="none";
@@ -1787,6 +1809,8 @@ function renderForecast(){
  /* v0.3.33-c: 確定した周期の内訳は、確定した時（または、最後に実際の残高を操作した時）のまま。後から足した記録の分だけ今の差額は変わるので、内訳と最終残高の差から出す */
  if(got.frozen)adjV=hasAdjIn(adjFrom,adjTo)?f.final-f.baseBal-f.fixedIn+f.fixedOut+f.foodTotal-f.otherNet:0;
  renderAdjRow("fc",adjV);
+ /* v0.3.39: 終わった周期の支出。開始残高＋定期収入−支出＋残高調整＝最終残高 が、画面の数字で成り立つように出す（定期以外の収入があれば、その分は支出から差し引かれる） */
+ if(got.ended)$("fcOutTot").textContent=fmtOut(f.fixedIn-(f.final-f.baseBal-adjV))+" 円";
  $("fcHeadAmt").textContent=fmt(f.final)+" 円";
  $("fcHeadAmt").style.display=fcOpen?"none":"";
  /* 開閉アニメーション（見た目だけ）。初回描画は transition を一時無効化して即時反映 */
@@ -2363,6 +2387,8 @@ var bsMode="month",bsYm="",bsMonYm="",bsSh=null;   /* bsYm=表示中の月 "YYYY
 function bsYearMonth(){return bsGet("yearMonth",12);}
 function ymAdd(ym,n){var d=new Date(+ym.slice(0,4),+ym.slice(5,7)-1+n,1);return d.getFullYear()+"-"+pad2(d.getMonth()+1);}
 function fmtSign(n){return n>0?"+"+fmt(n):(n===0?"±0":fmt(n));}
+/* v0.3.39: 予測カードの「支出」の合計行用。a は正＝支出 */
+function fmtOut(a){return a>=0?"-"+fmt(a):"+"+fmt(-a);}
 /* 期限のある支出の固定費を「分割」とみなす */
 function isInst(fx){return !!fx&&fx.type==="out"&&!!fx.end;}
 function logFixed(before,after){
