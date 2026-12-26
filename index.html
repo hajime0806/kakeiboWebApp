@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080a14">
-<title>家計簿 v0.3.36</title>
+<title>家計簿 v0.3.37</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
@@ -247,7 +247,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
 <header>
   <img class="hIcon" src="apple-touch-icon.png" alt="">
   <div class="ttl" id="hTitle">カレンダー</div>
-  <div class="sub" id="hSub">家計簿 v0.3.36（端末内保存＋スプレッドシート自動バックアップ）</div>
+  <div class="sub" id="hSub">家計簿 v0.3.37（端末内保存＋スプレッドシート自動バックアップ）</div>
   <div class="syncInd" id="syncInd" aria-live="polite"></div>
 </header>
 
@@ -364,6 +364,7 @@ header .syncInd.warn{color:#ffb74d;font-weight:700}
       <button id="gSegIn" type="button">収入</button>
     </div>
     <div class="gBodyView" id="gBodyView"><div class="gTrack" id="gBodyTrack"><div id="graphBody"></div></div></div>
+    <div class="small" id="gPaidNote" style="margin-top:8px">固定費は「済」のみ計上</div>
     <div class="small" style="margin-top:8px">金額は入力した実額のまま記録・集計しています。</div>
   </div>
   <button class="btn" id="btnBs" type="button">貸借対照表（BS）を見る</button>
@@ -1003,10 +1004,11 @@ function foodCoveredDates(){
  return s;
 }
 var _foodCycCache={};
-/* v0.3.29: 食費見込み。起点（spanStart）＝周期の初日と家計簿の開始日（最も古い記録の日付。種類・取消を問わない）の遅い方。
-   対象日数（base）＝起点から周期の末日まで。そのうち食費の記録がない日を、過去でも未来でも foodPerDay かかったものとして数える。
-   days（今日より後の日々）は foodAllocFor の配分先で、base とは別。
-   v0.3.33-b: 月末の実際の残高が入っている月の日は、対象日数と記録日数（input）の両方から外す。付け忘れた食費は差額に含まれているので、数えると二重に引く */
+/* v0.3.37: 食費見込み（total）＝ foodPerDay × 残り日数。残り日数（days）＝明日から周期の末日まで。
+   今日と過去の食費は記録だけで数える。食費の記録がある未来日も残り日数に入れる（記録と見込みが重なるのは承知の上の決定）。
+   起点（spanStart）＝周期の初日と家計簿の開始日（最も古い記録の日付。種類・取消を問わない）の遅い方。days も base も、これより前の日は入れない。
+   base（起点から末日までの日数）と input（そのうち食費の記録がある日数）は返すだけで、見込みの計算には使わない。
+   v0.3.33-b: 月末の実際の残高が入っている月の日は、どの日数からも外す。付け忘れた食費は差額に含まれているので、数えると二重に引く */
 function foodCycleInfo(cs){
  /* v0.3.35: 記録が1件も無い間は、見込みを出さない */
  if(!S.entries.length)return {start:cs,end:addDays(nextPaydayStr(cs),-1),days:[],base:0,input:0,total:0};
@@ -1020,22 +1022,15 @@ function foodCycleInfo(cs){
  var input=0;
  Object.keys(cov).forEach(function(d){if(d>=spanStart&&d<nextP&&!isAdjDay(d))input++;});
  var days=[],base=0;var c=cs;
- while(c<nextP){if(c>=spanStart&&!isAdjDay(c))base++;if(c>today)days.push(c);c=addDays(c,1);}
- var remain=Math.max(0,base-input);
- var info={start:cs,end:addDays(nextP,-1),days:days,base:base,input:input,total:remain*(S.settings.foodPerDay||0)};
+ while(c<nextP){if(c>=spanStart&&!isAdjDay(c)){base++;if(c>today)days.push(c);}c=addDays(c,1);}
+ var info={start:cs,end:addDays(nextP,-1),days:days,base:base,input:input,total:(S.settings.foodPerDay||0)*days.length};
  _foodCycCache[key]=info;
  return info;
 }
+/* v0.3.37: 残り日数に入る日は foodPerDay をそのまま。今日と過去は0（周期の最終日でも例外なし）。1周期の合計は total と一致する */
 function foodAllocFor(ds){
- var today=todayStr();
- if(ds<today)return 0;
- var info=foodCycleInfo(cycleStartOf(ds));
- /* v0.3.29: 今日への配分は0。ただし今日が周期の最終日なら、後ろに配分先が無いので見込みの総額を今日に落とす */
- if(ds===today)return ds===info.end?info.total:0;
- var idx=info.days.indexOf(ds);
- if(idx<0||info.days.length===0)return 0;
- var n=info.days.length;
- return Math.round(info.total*(idx+1)/n)-Math.round(info.total*idx/n);
+ if(ds<=todayStr())return 0;
+ return foodCycleInfo(cycleStartOf(ds)).days.indexOf(ds)>=0?(S.settings.foodPerDay||0):0;
 }
 function forecastTo(targetStr){
  var today=todayStr();
@@ -1098,7 +1093,7 @@ function forecastTo(targetStr){
    if(wBal<minBal){minBal=wBal;minDate=cur;}
    cur=addDays(cur,1);
  }
- return {payday:targetStr,isCur:isCurrent,now:nowBal,startBal:startBal,startDate:startDate,baseDate:isCurrent?today:startDate,baseBal:startBal,final:final,min:minBal,minDate:minDate,fixedNet:fixedIn-fixedOut,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:manualPast+manualFuture+foodActual,foodActual:foodActual,foodTotal:foodTotal,foodDays:Math.max(0,info.base-info.input),foodBase:info.base,foodInput:info.input,fixedInAct:fixedInAct,fixedOutAct:fixedOutAct,fixedOutPlan:fixedOutPlan,foodActualPast:foodActualPast,foodFuture:foodFuture,otherAct:otherAct,otherFuture:otherFuture,incAct:incAct,incFuture:incFuture,otherActX:otherActX,otherFutureX:otherFutureX,adj:adj};
+ return {payday:targetStr,isCur:isCurrent,now:nowBal,startBal:startBal,startDate:startDate,baseDate:isCurrent?today:startDate,baseBal:startBal,final:final,min:minBal,minDate:minDate,fixedNet:fixedIn-fixedOut,fixedIn:fixedIn,fixedOut:fixedOut,otherNet:manualPast+manualFuture+foodActual,foodActual:foodActual,foodTotal:foodTotal,foodDays:info.days.length,foodBase:info.base,foodInput:info.input,fixedInAct:fixedInAct,fixedOutAct:fixedOutAct,fixedOutPlan:fixedOutPlan,foodActualPast:foodActualPast,foodFuture:foodFuture,otherAct:otherAct,otherFuture:otherFuture,incAct:incAct,incFuture:incFuture,otherActX:otherActX,otherFutureX:otherFutureX,adj:adj};
 }
 function paydayForMonth(y,m){
  var pd=S.settings.payday||15;
@@ -1755,7 +1750,7 @@ function renderForecast(){
    /* v0.3.35: 記録が1件も無い間（foodCycleInfo のガードと同じ条件）は、日数の内訳と「-0 円」を出さない。
       days が空かどうかでは見ない（記録があっても、周期の最終日には空になる） */
    if(!S.entries.length){$("fcFoodL").textContent="食費見込";$("fcFood").textContent="0 円";}
-   else{$("fcFoodL").textContent="食費見込（"+f.foodBase+"日−"+f.foodInput+"日）";$("fcFood").textContent="-"+fmt(f.foodTotal)+" 円";}
+   else{$("fcFoodL").textContent="食費見込（残り"+f.foodDays+"日）";$("fcFood").textContent="-"+fmt(f.foodTotal)+" 円";}
    var fFut=f.foodFuture||0;
    $("fcFoodFutRow").style.display=fFut>0?"":"none";
    if(fFut>0)$("fcFoodFut").textContent="-"+fmt(fFut)+" 円";
@@ -2146,15 +2141,16 @@ function jumpTo(ds){
 /* ===== グラフ（v0.3.32: 月末集計のみ。gY/gM は表示中の年・月。月は0始まり） ===== */
 var gY,gM,gType="out";
 function rangeAgg(fromStr,toStr,type){
- var agg={},today=todayStr();
- /* v0.3.36: 未済の固定費は、今日までの分だけ除く。先の分は、まだ記録になっていない予定（下の S.fixed）と同じく入れる */
+ var agg={};
+ /* v0.3.37: 固定費の支出は「済」の記録だけ数える。未済は日付によらず除き、まだ記録になっていない予定（下の S.fixed）も補わない。
+    「済」は支出だけの区別なので、収入の予定は今までどおり補う */
  S.entries.forEach(function(e){
-   if(e.date>=fromStr&&e.date<=toStr&&e.type===type&&!(isUnpaidFx(e)&&e.date<=today)){agg[e.cat]=(agg[e.cat]||0)+e.amount;}
+   if(e.date>=fromStr&&e.date<=toStr&&e.type===type&&!isUnpaidFx(e)){agg[e.cat]=(agg[e.cat]||0)+e.amount;}
  });
  var genMap={};
  S.entries.forEach(function(e){if(e.fixedId)genMap[e.fixedId+"|"+e.date]=e;});
  S.fixed.forEach(function(fx){
-   if(fx.type!==type)return;
+   if(fx.type!==type||fx.type==="out")return;
    fixedDatesIn(fx,fromStr,toStr).forEach(function(d){
      if(!genMap[fx.id+"|"+d]){agg[fx.cat]=(agg[fx.cat]||0)+fx.amount;}
    });
@@ -2214,6 +2210,7 @@ function paintGraph(){
  $("gTitle").textContent=g.title;
  $("gSegOut").classList.toggle("on",gType==="out");
  $("gSegIn").classList.toggle("on",gType==="in");
+ $("gPaidNote").style.display=gType==="out"?"":"none";
  $("graphBody").innerHTML=g.bodyHTML;
  releaseGraphHeight();
 }
